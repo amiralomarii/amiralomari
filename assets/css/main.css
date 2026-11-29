@@ -353,3 +353,9 @@ body.is-light { background: var(--paper); color: #0f1012; }
   .belief-text .w { transform: none; }
   .mark-draw .ml { stroke-dashoffset: 0; }
 }
+
+/* What we build: the visuals are drawn in light points straight onto the panel, no inner box. */
+.viz.has-canvas { height: 200px; margin: -6px -6px 24px; border-radius: 0; background: none; }
+.viz.has-canvas::before { display: none; }
+.viz.has-canvas svg { display: none; }
+.viz canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
