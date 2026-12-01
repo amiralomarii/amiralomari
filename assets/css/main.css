@@ -118,12 +118,12 @@ body.is-light .top .btn-light::before { background: #2a2c31; }
 
 /* Belief */
 .belief { padding: 0; position: relative; }
-.belief-pin { min-height: 100svh; display: flex; align-items: center; }
+.belief-pin { min-height: 100svh; padding-top: 72px; box-sizing: border-box; display: flex; align-items: center; }
 .belief-in { margin: 0 auto; }
-.belief-text { margin: 0; font-size: clamp(30px, 4.4vw, 64px); line-height: 1.1; letter-spacing: -.04em; font-weight: 600; max-width: 980px; }
+.belief-text { margin: 0; font-size: clamp(36px, 6.2vw, 96px); line-height: 1.02; letter-spacing: -.045em; font-weight: 600; max-width: 12.5em; text-wrap: balance; }
 .belief-text .w { display: inline-block; opacity: .12; transform: translate3d(0, .14em, 0); transition: opacity .6s var(--ease), transform .7s var(--ease); }
 .belief-text .w.on { opacity: 1; transform: none; }
-.belief-by { margin-top: 40px; display: flex; align-items: center; gap: 16px; font-size: 15px; color: var(--mute); opacity: 0; transform: translateY(10px); transition: opacity .8s var(--ease), transform .8s var(--ease); }
+.belief-by { margin-top: 34px; display: flex; align-items: center; gap: 16px; font-size: 15px; color: var(--mute); opacity: 0; transform: translateY(10px); transition: opacity .8s var(--ease), transform .8s var(--ease); }
 .belief-by.on { opacity: 1; transform: none; }
 .belief-line { display: block; width: 48px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform 1s var(--ease) .2s; }
 .belief-by.on .belief-line { transform: scaleX(1); }
