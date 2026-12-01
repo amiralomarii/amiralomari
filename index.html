@@ -1,66 +1,251 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="theme-color" content="#0b0c0e" />
-    <title>Amir AI | Ask about Amir Alomari and Alomari Tech</title>
-    <meta name="description" content="Ask Amir AI about Amir Alomari, Alomari Tech and the AI, automation and software systems the team builds." />
-    <link rel="preload" href="assets/schibsted.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css" />
-    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
-    <script>
-      // Inside the website (iframe or ?embed=1) the chat drops its outer frame and matches the page.
-      if (window.self !== window.top || /[?&]embed=1/.test(location.search)) document.documentElement.classList.add("is-embedded");
-    </script>
-    <link rel="stylesheet" href="style.css?v=15" />
-  </head>
-  <body>
-    <main id="app-shell" class="app" aria-label="Amir AI assistant">
-      <header class="bar">
-        <div class="brand">
-          <span class="mark"><svg viewBox="26 64 462 382" aria-hidden="true" focusable="false"><path d="M102.5 440.4C118.4 436.3 135.9 422.9 143.7 409.0C167.5 366.4 181.2 341.7 188.5 328.5C193.3 319.7 199.4 308.7 202.0 304.0C204.6 299.3 212.0 285.8 218.5 274.0C225.0 262.2 236.2 241.7 243.5 228.5C250.8 215.3 262.0 194.8 268.5 183.0C275.0 171.2 283.5 155.7 287.5 148.5C291.5 141.3 301.5 123.1 309.8 108.0C318.1 92.9 326.2 78.0 327.9 75.0C329.6 72.0 331.0 69.1 331.0 68.7C331.0 66.9 263.0 68.5 256.5 70.4C237.2 75.9 225.1 86.6 213.2 108.5C210.0 114.6 204.9 123.8 202.0 129.0C189.6 151.1 182.7 163.6 172.8 181.5C167.0 191.9 155.0 213.8 146.0 230.0C137.0 246.2 124.0 269.9 117.0 282.5C110.0 295.1 97.7 317.6 89.5 332.5C81.4 347.4 72.8 362.9 70.5 367.0C68.2 371.1 58.9 387.8 50.0 404.0C41.0 420.2 32.6 435.4 31.3 437.8L28.8 442.0L62.7 442.0C90.1 442.0 97.7 441.7 102.5 440.4Z"/><path d="M484.0 441.7C484.0 441.4 473.0 421.3 452.8 384.5C427.4 338.2 423.6 331.2 420.2 325.0C418.3 321.4 414.4 314.2 411.5 309.0C408.6 303.8 401.2 290.3 395.0 279.0C388.8 267.7 380.3 252.2 376.0 244.5C371.7 236.8 364.3 223.3 359.5 214.5C345.6 188.8 335.6 181.4 320.2 185.4C310.2 188.0 308.7 189.7 293.8 216.3C286.3 229.6 279.8 241.3 279.5 242.2C279.0 243.4 282.6 250.8 290.3 264.7C296.6 276.1 308.0 296.8 315.5 310.5C323.1 324.2 332.7 341.6 336.8 349.0C341.0 356.4 346.5 366.3 349.0 371.0C351.6 375.7 355.7 383.1 358.2 387.5C360.7 391.9 364.4 398.6 366.5 402.5C377.2 422.2 389.3 433.1 407.5 439.2L415.5 442.0L449.8 442.0C468.6 442.0 484.0 441.9 484.0 441.7Z"/></svg></span>
-          <div class="brand-text">
-            <h1>Amir AI</h1>
-            <p><span class="status" id="status" data-state="checking"><i></i><span id="status-text">Connecting</span></span></p>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Amir Alomari | Founder of Alomari Tech</title>
+  <meta name="description" content="Amir Alomari is the founder of Alomari Tech. He leads the strategy and engineering behind AI, automation and software systems that businesses rely on every day.">
+  <meta name="author" content="Amir Majdi Alomari">
+  <meta name="theme-color" content="#0b0c0e">
+  <link rel="canonical" href="https://amiralomari.xyz/">
+  <meta property="og:type" content="profile">
+  <meta property="og:title" content="Amir Alomari | Founder of Alomari Tech">
+  <meta property="og:description" content="Founder of Alomari Tech. AI, automation and software systems for businesses.">
+  <meta property="og:url" content="https://amiralomari.xyz/">
+  <meta property="og:image" content="https://amiralomari.xyz/assets/img/amir-podium.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="Amir-Majdi-Alomari.png">
+  <link rel="preload" href="assets/fonts/schibsted.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/main.css?v=eaca8f7f">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Amir Majdi Alomari","alternateName":["Amir Alomari","أمير العمري"],"url":"https://amiralomari.xyz/","image":"https://amiralomari.xyz/assets/img/amir-podium.webp","jobTitle":"Founder and Chief Executive Officer","worksFor":{"@type":"Organization","name":"Alomari Tech","url":"https://alomaritech.xyz/","foundingDate":"2022"},"knowsLanguage":["en","ar"],"hasCredential":[{"@type":"EducationalOccupationalCredential","name":"Gemini Certified Educator","recognizedBy":{"@type":"Organization","name":"Google"}},{"@type":"EducationalOccupationalCredential","name":"Python with AI, UniCODE Program","recognizedBy":{"@type":"Organization","name":"CODED"}}],"sameAs":["https://www.linkedin.com/in/amir-majdi-alomari/","https://alomaritech.xyz/"],"knowsAbout":["Artificial intelligence","Machine learning","Process automation","Software engineering","Cloud infrastructure"]}</script>
+  <script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<canvas class="gl" aria-hidden="true"></canvas>
+
+<header class="top" id="top-bar">
+  <div class="wrap top-in">
+    <a class="name-link" href="#hero" aria-label="Amir Alomari, back to top"><span class="mono" aria-hidden="true"><svg viewBox="26 64 462 382" focusable="false"><path d="M102.5 440.4C118.4 436.3 135.9 422.9 143.7 409.0C167.5 366.4 181.2 341.7 188.5 328.5C193.3 319.7 199.4 308.7 202.0 304.0C204.6 299.3 212.0 285.8 218.5 274.0C225.0 262.2 236.2 241.7 243.5 228.5C250.8 215.3 262.0 194.8 268.5 183.0C275.0 171.2 283.5 155.7 287.5 148.5C291.5 141.3 301.5 123.1 309.8 108.0C318.1 92.9 326.2 78.0 327.9 75.0C329.6 72.0 331.0 69.1 331.0 68.7C331.0 66.9 263.0 68.5 256.5 70.4C237.2 75.9 225.1 86.6 213.2 108.5C210.0 114.6 204.9 123.8 202.0 129.0C189.6 151.1 182.7 163.6 172.8 181.5C167.0 191.9 155.0 213.8 146.0 230.0C137.0 246.2 124.0 269.9 117.0 282.5C110.0 295.1 97.7 317.6 89.5 332.5C81.4 347.4 72.8 362.9 70.5 367.0C68.2 371.1 58.9 387.8 50.0 404.0C41.0 420.2 32.6 435.4 31.3 437.8L28.8 442.0L62.7 442.0C90.1 442.0 97.7 441.7 102.5 440.4Z"/><path d="M484.0 441.7C484.0 441.4 473.0 421.3 452.8 384.5C427.4 338.2 423.6 331.2 420.2 325.0C418.3 321.4 414.4 314.2 411.5 309.0C408.6 303.8 401.2 290.3 395.0 279.0C388.8 267.7 380.3 252.2 376.0 244.5C371.7 236.8 364.3 223.3 359.5 214.5C345.6 188.8 335.6 181.4 320.2 185.4C310.2 188.0 308.7 189.7 293.8 216.3C286.3 229.6 279.8 241.3 279.5 242.2C279.0 243.4 282.6 250.8 290.3 264.7C296.6 276.1 308.0 296.8 315.5 310.5C323.1 324.2 332.7 341.6 336.8 349.0C341.0 356.4 346.5 366.3 349.0 371.0C351.6 375.7 355.7 383.1 358.2 387.5C360.7 391.9 364.4 398.6 366.5 402.5C377.2 422.2 389.3 433.1 407.5 439.2L415.5 442.0L449.8 442.0C468.6 442.0 484.0 441.9 484.0 441.7Z"/></svg></span>Amir Alomari</a>
+    <nav class="nav" aria-label="Main">
+      <a href="#company">Alomari Tech</a>
+      <a href="#build">Expertise</a>
+      <a href="#milestones">Milestones</a>
+      <a href="#assistant">Amir AI</a>
+      <a href="news/">The Signal</a>
+    </nav>
+    <a class="btn btn-light btn-sm magnetic" href="#contact"><span>Get in touch</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Open menu"><span></span><span></span></button>
+  </div>
+</header>
+<nav class="menu" id="menu" aria-label="Menu" hidden>
+  <div class="menu-in">
+    <a href="#company">Alomari Tech</a>
+    <a href="#build">Expertise</a>
+    <a href="#milestones">Milestones</a>
+    <a href="#assistant">Amir AI</a>
+    <a href="news/">The Signal</a>
+    <a href="#contact">Get in touch</a>
+  </div>
+</nav>
+
+<main id="main">
+
+  <section class="hero" id="hero" aria-labelledby="hero-name">
+    <div class="wrap hero-in">
+      <p class="hero-kicker" data-intro>Founder, <a href="https://alomaritech.xyz/" target="_blank" rel="noopener">Alomari Tech</a></p>
+      <h1 id="hero-name" class="hero-name" data-split>Amir Alomari</h1>
+      <p class="hero-lead" data-intro>I turn ambitious ideas into AI that works in the real world. As founder of Alomari Tech, I lead the strategy and engineering behind the systems businesses rely on every day.</p>
+      <div class="hero-actions" data-intro>
+        <a class="btn btn-light magnetic" href="#contact"><span>Start a conversation</span></a>
+        <a class="btn btn-ghost magnetic" href="#company"><span>Explore Alomari Tech</span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="belief" aria-label="What I believe">
+    <div class="belief-pin">
+      <figure class="wrap belief-in">
+        <blockquote class="belief-text" data-words>The future belongs to those who can imagine what's possible, and have the ability to build it.</blockquote>
+        <figcaption class="belief-by" data-by><span class="belief-line" aria-hidden="true"></span>Amir Alomari, Founder of Alomari Tech</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="company" id="company" aria-labelledby="company-title">
+    <div class="wrap company-in">
+      <div class="mark-draw" aria-hidden="true" data-markdraw><svg viewBox="20 58 474 394" focusable="false"><path class="mf" d="M102.5 440.4C118.4 436.3 135.9 422.9 143.7 409.0C167.5 366.4 181.2 341.7 188.5 328.5C193.3 319.7 199.4 308.7 202.0 304.0C204.6 299.3 212.0 285.8 218.5 274.0C225.0 262.2 236.2 241.7 243.5 228.5C250.8 215.3 262.0 194.8 268.5 183.0C275.0 171.2 283.5 155.7 287.5 148.5C291.5 141.3 301.5 123.1 309.8 108.0C318.1 92.9 326.2 78.0 327.9 75.0C329.6 72.0 331.0 69.1 331.0 68.7C331.0 66.9 263.0 68.5 256.5 70.4C237.2 75.9 225.1 86.6 213.2 108.5C210.0 114.6 204.9 123.8 202.0 129.0C189.6 151.1 182.7 163.6 172.8 181.5C167.0 191.9 155.0 213.8 146.0 230.0C137.0 246.2 124.0 269.9 117.0 282.5C110.0 295.1 97.7 317.6 89.5 332.5C81.4 347.4 72.8 362.9 70.5 367.0C68.2 371.1 58.9 387.8 50.0 404.0C41.0 420.2 32.6 435.4 31.3 437.8L28.8 442.0L62.7 442.0C90.1 442.0 97.7 441.7 102.5 440.4Z"/><path class="mf" d="M484.0 441.7C484.0 441.4 473.0 421.3 452.8 384.5C427.4 338.2 423.6 331.2 420.2 325.0C418.3 321.4 414.4 314.2 411.5 309.0C408.6 303.8 401.2 290.3 395.0 279.0C388.8 267.7 380.3 252.2 376.0 244.5C371.7 236.8 364.3 223.3 359.5 214.5C345.6 188.8 335.6 181.4 320.2 185.4C310.2 188.0 308.7 189.7 293.8 216.3C286.3 229.6 279.8 241.3 279.5 242.2C279.0 243.4 282.6 250.8 290.3 264.7C296.6 276.1 308.0 296.8 315.5 310.5C323.1 324.2 332.7 341.6 336.8 349.0C341.0 356.4 346.5 366.3 349.0 371.0C351.6 375.7 355.7 383.1 358.2 387.5C360.7 391.9 364.4 398.6 366.5 402.5C377.2 422.2 389.3 433.1 407.5 439.2L415.5 442.0L449.8 442.0C468.6 442.0 484.0 441.9 484.0 441.7Z"/><path class="ml" pathLength="1" d="M102.5 440.4C118.4 436.3 135.9 422.9 143.7 409.0C167.5 366.4 181.2 341.7 188.5 328.5C193.3 319.7 199.4 308.7 202.0 304.0C204.6 299.3 212.0 285.8 218.5 274.0C225.0 262.2 236.2 241.7 243.5 228.5C250.8 215.3 262.0 194.8 268.5 183.0C275.0 171.2 283.5 155.7 287.5 148.5C291.5 141.3 301.5 123.1 309.8 108.0C318.1 92.9 326.2 78.0 327.9 75.0C329.6 72.0 331.0 69.1 331.0 68.7C331.0 66.9 263.0 68.5 256.5 70.4C237.2 75.9 225.1 86.6 213.2 108.5C210.0 114.6 204.9 123.8 202.0 129.0C189.6 151.1 182.7 163.6 172.8 181.5C167.0 191.9 155.0 213.8 146.0 230.0C137.0 246.2 124.0 269.9 117.0 282.5C110.0 295.1 97.7 317.6 89.5 332.5C81.4 347.4 72.8 362.9 70.5 367.0C68.2 371.1 58.9 387.8 50.0 404.0C41.0 420.2 32.6 435.4 31.3 437.8L28.8 442.0L62.7 442.0C90.1 442.0 97.7 441.7 102.5 440.4Z"/><path class="ml" pathLength="1" d="M484.0 441.7C484.0 441.4 473.0 421.3 452.8 384.5C427.4 338.2 423.6 331.2 420.2 325.0C418.3 321.4 414.4 314.2 411.5 309.0C408.6 303.8 401.2 290.3 395.0 279.0C388.8 267.7 380.3 252.2 376.0 244.5C371.7 236.8 364.3 223.3 359.5 214.5C345.6 188.8 335.6 181.4 320.2 185.4C310.2 188.0 308.7 189.7 293.8 216.3C286.3 229.6 279.8 241.3 279.5 242.2C279.0 243.4 282.6 250.8 290.3 264.7C296.6 276.1 308.0 296.8 315.5 310.5C323.1 324.2 332.7 341.6 336.8 349.0C341.0 356.4 346.5 366.3 349.0 371.0C351.6 375.7 355.7 383.1 358.2 387.5C360.7 391.9 364.4 398.6 366.5 402.5C377.2 422.2 389.3 433.1 407.5 439.2L415.5 442.0L449.8 442.0C468.6 442.0 484.0 441.9 484.0 441.7Z"/></svg></div>
+      <div class="company-copy">
+        <h2 id="company-title" class="h2" data-rise>Alomari Tech</h2>
+        <p class="lead" data-rise>I founded Alomari Tech in 2022 to bring production-grade AI to businesses. Today it's a team of engineers across artificial intelligence, cloud infrastructure and data science, taking organisations from the first conversation to systems running in production.</p>
+        <dl class="facts" data-rise>
+          <div><dt>Founded</dt><dd>2022</dd></div>
+          <div><dt>Disciplines</dt><dd>AI, cloud, data and operations</dd></div>
+          <div><dt>My role</dt><dd>Founder, leading strategy, clients and engineering</dd></div>
+        </dl>
+        <a class="text-link" href="https://alomaritech.xyz/" target="_blank" rel="noopener" data-rise>Visit alomaritech.xyz</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="numbers" aria-label="At a glance">
+    <div class="wrap numbers-in">
+      <div class="num" data-rise><strong data-count="2022" data-plain>2022</strong><span>Year I founded Alomari Tech</span></div>
+      <div class="num" data-rise><strong><span data-count="4">4</span>+</strong><span>Years building AI systems</span></div>
+      <div class="num" data-rise><strong data-count="6">6</strong><span>Areas of expertise delivered end to end</span></div>
+      <div class="num" data-rise><strong data-count="2">2</strong><span>Working languages, Arabic and English</span></div>
+    </div>
+  </section>
+
+  <section class="build" id="build" aria-labelledby="build-title">
+    <div class="build-pin">
+      <div class="wrap build-head">
+        <div>
+          <h2 id="build-title" class="h2" data-rise>What we build</h2>
+        </div>
+        <p class="build-sub" data-rise>Six disciplines, one team. Every system is designed, engineered and supported in house.</p>
+      </div>
+      <div class="track" data-track>
+        <article class="panel">
+          <div class="viz viz-ai" aria-hidden="true"><svg viewBox="0 0 260 170"><defs><radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eceef0" stop-opacity=".35"/><stop offset="1" stop-color="#eceef0" stop-opacity="0"/></linearGradient></defs><circle cx="130" cy="85" r="70" fill="url(#glow)"/><g class="spin"><circle cx="130" cy="85" r="58" class="ring"/><circle cx="188" cy="85" r="5" class="dot"/><circle cx="72" cy="85" r="4" class="dot"/><circle cx="130" cy="27" r="3.5" class="dot"/></g><g class="spin-rev"><circle cx="130" cy="85" r="38" class="ring dash"/><circle cx="157" cy="58" r="3.5" class="dot"/><circle cx="103" cy="112" r="3.5" class="dot"/></g><circle cx="130" cy="85" r="15" class="core"/><circle cx="130" cy="85" r="15" class="pulse"/></svg></div>
+          <h3>AI development</h3>
+          <p>Custom machine learning models, language model applications and computer vision, trained on a client's own data.</p>
+        </article>
+        <article class="panel">
+          <div class="viz viz-flow" aria-hidden="true"><svg viewBox="0 0 260 170"><defs><radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eceef0" stop-opacity=".35"/><stop offset="1" stop-color="#eceef0" stop-opacity="0"/></linearGradient></defs><path id="route" class="route" d="M34 120 C 80 120, 80 50, 130 50 S 180 120, 226 120"/><circle cx="34" cy="120" r="14" class="node"/><circle cx="130" cy="50" r="14" class="node"/><circle cx="226" cy="120" r="14" class="node"/><path class="tick" d="M219 120l5 5 9-10"/><circle r="5" class="packet"><animateMotion dur="3.2s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".45 0 .55 1"><mpath href="#route"/></animateMotion></circle><circle r="3" class="packet dim"><animateMotion dur="3.2s" begin="1.6s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".45 0 .55 1"><mpath href="#route"/></animateMotion></circle></svg></div>
+          <h3>Process automation</h3>
+          <p>End-to-end workflows that connect the tools a business already runs and take the repetitive work away.</p>
+        </article>
+        <article class="panel">
+          <div class="viz viz-data" aria-hidden="true"><svg viewBox="0 0 260 170"><defs><radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eceef0" stop-opacity=".35"/><stop offset="1" stop-color="#eceef0" stop-opacity="0"/></linearGradient></defs><path class="area" d="M20 140 L20 112 C 60 104, 70 82, 100 88 S 150 60, 175 66 S 220 30, 240 26 L240 140 Z"/><path id="trend" class="trend" d="M20 112 C 60 104, 70 82, 100 88 S 150 60, 175 66 S 220 30, 240 26"/><path class="axis" d="M20 140h220"/><circle r="5" class="tip"><animateMotion dur="5s" repeatCount="indefinite" keyPoints="0;1;0" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"><mpath href="#trend"/></animateMotion></circle></svg></div>
+          <h3>Data and analytics</h3>
+          <p>Pipelines, dashboards and predictive analytics that turn raw data into decisions leaders can act on.</p>
+        </article>
+        <article class="panel">
+          <div class="viz viz-cloud" aria-hidden="true"><svg viewBox="0 0 260 170"><defs><radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eceef0" stop-opacity=".35"/><stop offset="1" stop-color="#eceef0" stop-opacity="0"/></linearGradient></defs><ellipse cx="130" cy="140" rx="80" ry="10" fill="url(#glow)"/><g class="layer l3"><path d="M130 100 200 122 130 144 60 122Z"/></g><g class="layer l2"><path d="M130 72 200 94 130 116 60 94Z"/></g><g class="layer l1"><path d="M130 44 200 66 130 88 60 66Z"/><circle cx="130" cy="66" r="4" class="led"/></g></svg></div>
+          <h3>Cloud AI</h3>
+          <p>Secure, scalable deployment on the cloud platforms and on-premise infrastructure clients already trust.</p>
+        </article>
+        <article class="panel">
+          <div class="viz viz-chat" aria-hidden="true"><svg viewBox="0 0 260 170"><defs><radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eceef0" stop-opacity=".35"/><stop offset="1" stop-color="#eceef0" stop-opacity="0"/></linearGradient></defs><g class="msg m1"><rect x="24" y="22" width="132" height="38" rx="19"/><path d="M44 41h92"/></g><g class="msg m2"><rect x="104" y="72" width="132" height="38" rx="19" class="me"/><path d="M124 91h70"/></g><g class="msg m3"><rect x="24" y="122" width="70" height="30" rx="15"/><circle cx="46" cy="137" r="3" class="ty"/><circle cx="59" cy="137" r="3" class="ty"/><circle cx="72" cy="137" r="3" class="ty"/></g></svg></div>
+          <h3>Chatbots and assistants</h3>
+          <p>Assistants that answer customers and staff accurately, around the clock.</p>
+        </article>
+        <article class="panel">
+          <div class="viz viz-shield" aria-hidden="true"><svg viewBox="0 0 260 170"><defs><radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eceef0" stop-opacity=".35"/><stop offset="1" stop-color="#eceef0" stop-opacity="0"/></linearGradient></defs><circle cx="130" cy="85" r="68" fill="url(#glow)"/><circle cx="130" cy="85" r="66" class="ring dash spin-slow"/><path class="shield" d="M130 26 172 41v34c0 28-18 44-42 54-24-10-42-26-42-54V41Z"/><rect class="lock" x="115" y="76" width="30" height="24" rx="6"/><path class="shackle" d="M121 76v-7a9 9 0 0 1 18 0v7"/></svg></div>
+          <h3>Security and compliance</h3>
+          <p>Privacy, access control and audit trails designed in from day one, not added at the end.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="deliver" aria-labelledby="deliver-title">
+    <div class="wrap">
+      <h2 id="deliver-title" class="h2" data-rise>From first conversation to running in production</h2>
+      <ol class="steps">
+        <li data-rise><span class="step-n">1</span><h3>Understand</h3><p>We learn how the work happens today and find where AI will make the biggest difference.</p></li>
+        <li data-rise><span class="step-n">2</span><h3>Design</h3><p>We plan the system, the data and every integration before a line of code is written.</p></li>
+        <li data-rise><span class="step-n">3</span><h3>Build</h3><p>Our engineers build, test and connect it to the tools the business already uses.</p></li>
+        <li data-rise><span class="step-n">4</span><h3>Support</h3><p>We monitor, improve and scale it long after launch.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="lead-sec" aria-labelledby="lead-title">
+    <div class="wrap lead-in">
+      <figure class="lead-photo" data-photo>
+        <img src="assets/img/amir-podium.webp" width="900" height="900" alt="Amir Alomari speaking at a podium" loading="lazy">
+      </figure>
+      <div class="lead-copy">
+        <h2 id="lead-title" class="h2 big-quote" data-rise>The precision of an engineer. The vision of an entrepreneur.</h2>
+        <p class="lead" data-rise>I set Alomari Tech's direction, work directly with clients on what to build, and stay hands-on with the architecture and engineering decisions behind every system we ship.</p>
+        <ul class="principles">
+          <li data-rise><h3>Challenge conventional thinking</h3><p>The best solution is rarely the obvious one.</p></li>
+          <li data-rise><h3>Solve problems that matter</h3><p>Progress is measured by the difference our work makes, not by how much we build.</p></li>
+          <li data-rise><h3>Excellence in execution</h3><p>Ambitious ideas only count when they ship and keep working.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="miles" id="milestones" aria-labelledby="miles-title">
+    <div class="miles-pin">
+      <div class="wrap miles-in">
+        <div class="miles-left">
+          <h2 id="miles-title" class="miles-h">Milestones</h2>
+          <div class="year" aria-hidden="true"><span class="year-track"><span>2022</span><span>2023</span><span>2025</span><span>2026</span><span>Now</span></span></div>
+          <div class="miles-dots" role="tablist" aria-label="Milestones">
+            <button type="button" aria-label="2022, Founded Alomari Tech"></button><button type="button" aria-label="2023, Chief executive"></button><button type="button" aria-label="2025, Google certification"></button><button type="button" aria-label="2026, International stage"></button><button type="button" aria-label="Now, What's next"></button>
           </div>
         </div>
-        <button id="reset-btn" class="icon-btn" type="button" aria-label="Start a new conversation" title="New conversation">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-          <span>New chat</span>
-        </button>
-      </header>
-
-      <section id="chat-box" class="thread" aria-live="polite" aria-busy="false"></section>
-
-      <footer class="composer-wrap">
-        <form id="composer" class="composer" autocomplete="off">
-          <textarea id="user-input" rows="1" maxlength="4000" placeholder="Ask about Amir or Alomari Tech" aria-label="Message Amir AI" enterkeyhint="send" dir="auto"></textarea>
-          <button id="send-btn" type="submit" aria-label="Send message" title="Send">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-        </form>
-        <p class="fineprint" id="composer-status">Amir AI can make mistakes. For anything important, email <a href="mailto:alomaritech@gmail.com">alomaritech@gmail.com</a>.</p>
-      </footer>
-    </main>
-
-    <template id="welcome-tpl">
-      <div id="welcome" class="welcome">
-        <h2>Ask anything about Amir and Alomari Tech.</h2>
-        <p>What the team builds, how projects run, or whether AI fits your business.</p>
-        <div class="starters" role="list">
-          <button class="starter" type="button" data-intent="company" role="listitem"><span>What does Alomari Tech build?</span></button>
-          <button class="starter" type="button" data-intent="lead" role="listitem"><span>How does Amir lead the company?</span></button>
-          <button class="starter" type="button" data-intent="fit" role="listitem"><span>Could AI automate my business?</span></button>
-          <button class="starter" type="button" data-intent="contact" role="listitem"><span>How can I work with Amir?</span></button>
-        </div>
-        <button class="starter-ar" type="button" data-intent="arabic" lang="ar" dir="rtl">اسألني بالعربي</button>
+        <ol class="miles-list">
+          <li class="ms is-active"><span class="ms-n">01</span><h3>Founded Alomari Tech</h3><p>Started the company and led its AI development as lead AI developer, from the very first client systems.</p></li>
+          <li class="ms"><span class="ms-n">02</span><h3>Became chief executive</h3><p>Took on the company's strategy, operations and technical direction, and built a team of engineers across AI, cloud and data.</p></li>
+          <li class="ms"><span class="ms-n">03</span><h3>Google Gemini Certified Educator</h3><p>Certified by Google in Gemini and the responsible use of AI, valid through 2028. Also completed Python with AI in CODED's UniCODE program.</p></li>
+          <li class="ms"><span class="ms-n">04</span><h3>On the international stage</h3><p>Hosted the IOAI and Nutech AI Exhibition, with international partners joining live from China and France, and represented Alomari Tech at the 4th AI and Cybersecurity GCC Forum.</p></li>
+          <li class="ms"><span class="ms-n">05</span><h3>Building what's next</h3><p>Leading Alomari Tech's work across custom AI, automation, data and cloud, and the team behind it.</p></li>
+        </ol>
       </div>
-    </template>
+    </div>
+  </section>
 
-    <script defer src="script.js?v=15"></script>
-  </body>
+  <section class="stack" aria-label="Technologies we work with">
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-row">
+        <span>Python</span><span>Machine learning</span><span>Large language models</span><span>TypeScript</span><span>Computer vision</span><span>React</span><span>Next.js</span><span>Google Cloud</span><span>Gemini</span><span>n8n</span><span>Supabase</span><span>APIs and webhooks</span>
+      </div>
+    </div>
+    <p class="sr">Technologies we work with: Python, machine learning, large language models, TypeScript, computer vision, React, Next.js, Google Cloud, Gemini, n8n, Supabase, APIs and webhooks.</p>
+  </section>
+
+  <section class="assistant" id="assistant" aria-labelledby="assistant-title">
+    <div class="wrap assistant-in">
+      <div class="assistant-copy">
+        <h2 id="assistant-title" class="h2" data-rise>Ask my AI anything</h2>
+        <p class="lead" data-rise>I built my own assistant to answer questions about my work, Alomari Tech and what we can build. Try it.</p>
+        <a class="text-link" href="https://amiralomarii.github.io/amirai/" target="_blank" rel="noopener" data-rise>Open full screen</a>
+      </div>
+      <div class="assistant-frame" data-rise>
+        <iframe title="Amir AI assistant" src="https://amiralomarii.github.io/amirai/?embed=1" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </div>
+    </div>
+  </section>
+
+  <section class="signal" aria-labelledby="signal-title">
+    <div class="wrap">
+      <div class="signal-head">
+        <div>
+          <h2 id="signal-title" class="h2" data-rise>The Signal</h2>
+        </div>
+        <p class="body" data-rise>My publication on where AI is heading: the model releases, research and safety work shaping the industry.</p>
+      </div>
+      <ul class="headlines">
+        <li><a href="news/anthropic-ipo/"><time datetime="2026-11-19">Nov 19, 2026</time><span>Anthropic goes public in the largest IPO on record</span></a></li><li><a href="news/gemini-4-family/"><time datetime="2026-11-18">Nov 18, 2026</time><span>Gemini 4 arrives as a family: Carbon, Neon, Argon and Hydrogen</span></a></li><li><a href="news/gpt-6-2-astra-sol/"><time datetime="2026-11-17">Nov 17, 2026</time><span>GPT-6.2 Astra and Sol aim at harder work for less compute</span></a></li><li><a href="news/nvidia-ceo-transition/"><time datetime="2026-11-12">Nov 12, 2026</time><span>Jensen Huang resigns as Nvidia chief after 33 years</span></a></li>
+      </ul>
+      <a class="text-link" href="news/">Read The Signal</a>
+    </div>
+  </section>
+</main>
+
+<footer class="contact" id="contact" aria-labelledby="contact-title">
+  <div class="wrap">
+    <h2 id="contact-title" class="contact-title" data-split>Let's build something.</h2>
+    <p class="contact-sub">For partnerships, projects and speaking.</p>
+    <a class="mail magnetic" href="mailto:alomaritech@gmail.com"><span>alomaritech@gmail.com</span></a>
+    <div class="foot">
+      <nav aria-label="Elsewhere">
+        <a href="https://www.linkedin.com/in/amir-majdi-alomari/" target="_blank" rel="noopener">LinkedIn</a>
+        <a href="https://alomaritech.xyz/" target="_blank" rel="noopener">Alomari Tech</a>
+        <a href="news/">The Signal</a>
+      </nav>
+      <p>© 2026 Amir Majdi Alomari</p>
+    </div>
+  </div>
+</footer>
+
+<script>window.__MARK_PATHS__=["M102.5 440.4C118.4 436.3 135.9 422.9 143.7 409.0C167.5 366.4 181.2 341.7 188.5 328.5C193.3 319.7 199.4 308.7 202.0 304.0C204.6 299.3 212.0 285.8 218.5 274.0C225.0 262.2 236.2 241.7 243.5 228.5C250.8 215.3 262.0 194.8 268.5 183.0C275.0 171.2 283.5 155.7 287.5 148.5C291.5 141.3 301.5 123.1 309.8 108.0C318.1 92.9 326.2 78.0 327.9 75.0C329.6 72.0 331.0 69.1 331.0 68.7C331.0 66.9 263.0 68.5 256.5 70.4C237.2 75.9 225.1 86.6 213.2 108.5C210.0 114.6 204.9 123.8 202.0 129.0C189.6 151.1 182.7 163.6 172.8 181.5C167.0 191.9 155.0 213.8 146.0 230.0C137.0 246.2 124.0 269.9 117.0 282.5C110.0 295.1 97.7 317.6 89.5 332.5C81.4 347.4 72.8 362.9 70.5 367.0C68.2 371.1 58.9 387.8 50.0 404.0C41.0 420.2 32.6 435.4 31.3 437.8L28.8 442.0L62.7 442.0C90.1 442.0 97.7 441.7 102.5 440.4Z", "M484.0 441.7C484.0 441.4 473.0 421.3 452.8 384.5C427.4 338.2 423.6 331.2 420.2 325.0C418.3 321.4 414.4 314.2 411.5 309.0C408.6 303.8 401.2 290.3 395.0 279.0C388.8 267.7 380.3 252.2 376.0 244.5C371.7 236.8 364.3 223.3 359.5 214.5C345.6 188.8 335.6 181.4 320.2 185.4C310.2 188.0 308.7 189.7 293.8 216.3C286.3 229.6 279.8 241.3 279.5 242.2C279.0 243.4 282.6 250.8 290.3 264.7C296.6 276.1 308.0 296.8 315.5 310.5C323.1 324.2 332.7 341.6 336.8 349.0C341.0 356.4 346.5 366.3 349.0 371.0C351.6 375.7 355.7 383.1 358.2 387.5C360.7 391.9 364.4 398.6 366.5 402.5C377.2 422.2 389.3 433.1 407.5 439.2L415.5 442.0L449.8 442.0C468.6 442.0 484.0 441.9 484.0 441.7Z"];</script>
+<script src="assets/js/main.js?v=0cb95a0f" defer></script>
+</body>
 </html>
