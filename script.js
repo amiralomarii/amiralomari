@@ -133,8 +133,7 @@ function splitFollowups(text) {
     else {
       const parts = value.split("|").map((v) => v.trim());
       const type = (parts[0] || "").toLowerCase();
-      if (type === "project") action = { type, focus: FOCUS.includes(parts[1]) ? parts[1] : "", summary: parts.slice(2).join(" ").trim() };
-      else if (type === "message") action = { type, summary: parts.slice(1).join(" ").trim() };
+      if (type === "project" || type === "message") action = { type };
     }
     return "";
   });
@@ -473,6 +472,13 @@ function picker(el, list, value) {
     });
   });
   set(value);
+  return { set, value: () => input.value, button: btn };
+}
+
+function flash(el) {
+  el.classList.remove("just-filled");
+  void el.offsetWidth;
+  el.classList.add("just-filled");
 }
 
 /* ---------- Contact forms inside the chat ----------
@@ -484,7 +490,10 @@ function leadForm(action) {
   card.className = "lead";
   card.noValidate = true;
   card.innerHTML = `
-    <div class="lead-head"><strong>${isProject ? "Start a project" : "Send a message"}</strong><span>Goes straight to the Alomari Tech team. They reply by email.</span></div>
+    <div class="lead-head">
+      <div><strong>${isProject ? "Start a project" : "Send a message"}</strong><span>Goes straight to the Alomari Tech team. They reply by email.</span></div>
+      <button type="button" class="lead-fill" hidden><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Fill from chat</span></button>
+    </div>
     <div class="lead-grid">
       <input name="fullName" autocomplete="name" maxlength="120" placeholder="Your name" aria-label="Your name">
       <input name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" placeholder="Email" aria-label="Email">
@@ -498,10 +507,49 @@ function leadForm(action) {
       <button class="lead-send" type="submit">${isProject ? "Send request" : "Send message"}</button>
       <p class="lead-error" role="alert" hidden></p>
     </div>`;
-  card.querySelector("textarea").value = action.summary || "";
+  const pickers = {};
   card.querySelectorAll(".pick").forEach((el) => {
     const name = el.dataset.name;
-    picker(el, name === "focus" ? FOCUS : TIMELINE, name === "focus" ? action.focus || "" : "");
+    pickers[name] = picker(el, name === "focus" ? FOCUS : TIMELINE, "");
+  });
+
+  // "Fill from chat": only offered when the visitor has actually typed something in the chat.
+  const fillBtn = card.querySelector(".lead-fill");
+  const typed = messageHistory.some((m) => m.role === "user" && !m.display && m.content.trim().length > 12);
+  if (typed && serverVersion >= 13) fillBtn.hidden = false;
+  fillBtn.addEventListener("click", async () => {
+    const text = fillBtn.querySelector("span");
+    fillBtn.disabled = true;
+    fillBtn.classList.add("is-busy");
+    text.textContent = "Filling";
+    let filled = 0;
+    try {
+      const res = await fetch(`${API_BASE}/fill`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: action.type, messages: requestMessages() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      const fields = data.fields || {};
+      const put = (name, value) => {
+        if (!value) return;
+        const el = card.querySelector(`[name="${name}"]:not([type="hidden"])`);
+        if (el && !el.value.trim()) { el.value = value; flash(el); filled += 1; }
+      };
+      put("fullName", fields.fullName);
+      put("email", fields.email);
+      put("company", fields.company);
+      put("summary", fields.summary);
+      ["focus", "timeline"].forEach((k) => {
+        if (fields[k] && pickers[k] && !pickers[k].value()) { pickers[k].set(fields[k]); flash(pickers[k].button); filled += 1; }
+      });
+    } catch { /* falls through to the message below */ }
+    fillBtn.classList.remove("is-busy");
+    if (filled) { text.textContent = "Filled from chat"; fillBtn.classList.add("is-done"); }
+    else {
+      text.textContent = "Nothing to fill yet";
+      setTimeout(() => { text.textContent = "Fill from chat"; fillBtn.disabled = false; }, 2200);
+    }
   });
 
   const err = card.querySelector(".lead-error");

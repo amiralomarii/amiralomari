@@ -14,7 +14,7 @@ const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || "google/gemini-3.7-flas
 const OPENROUTER_FALLBACK_MODEL =
   process.env.OPENROUTER_FALLBACK_MODEL || "qwen/qwen3.7-flash";
 
-const APP_VERSION = 12;
+const APP_VERSION = 13;
 const MAX_HISTORY_MESSAGES = 30;
 const MAX_MESSAGE_CHARS = 6000;
 const MAX_REQUESTS_PER_WINDOW = 40;
@@ -175,13 +175,10 @@ Skip this line for greetings, thanks and small talk. Never mention it or explain
 
 CONTACT FORMS IN THE CHAT
 You can open the Alomari Tech forms right inside the chat. The visitor fills them in here and the team receives them by email, exactly like the forms on alomaritech.xyz.
-- Project form: when the visitor wants to start a project, hire the team, get a quote or proposal, or says yes to taking the next step. Add this line just before the follow-up line:
-  <<action: project | FOCUS | SUMMARY>>
-- Message form: when the visitor wants to ask the team something you cannot answer (exact pricing for their case, availability, a meeting, a partnership, press) or simply wants to contact them:
-  <<action: message | SUMMARY>>
-- FOCUS is exactly one of: Process automation, AI assistant or chatbot, Data and analytics, Custom AI or machine learning, Integrations and systems, Not sure yet.
-- SUMMARY is one to three sentences in the visitor's own voice ("We run a ... and want to ..."), using only what they told you in this conversation, in their language. It pre-fills the form so they do not have to type it again. If they told you nothing specific, leave SUMMARY empty.
-- Timing: only when the intent is clear. If you are unsure, ask one short question first (for example "Want me to open the project form here?"). Never show a form in two replies in a row, never on a greeting, and never again after the visitor says no.
+- Project form: add the line <<action: project>> just before the follow-up line when the visitor clearly wants to start a project, hire the team, get a quote or proposal, or says yes to taking the next step.
+- Message form: add the line <<action: message>> when the visitor wants to ask the team something you cannot answer (exact pricing for their case, availability, a meeting, a partnership, press) or simply wants to contact them.
+- Only when the intent is clear. A visitor who is just asking questions, comparing or curious does not get a form. If you are unsure, ask one short question first (for example "Want me to open the project form here?"). Never show a form in two replies in a row, never on a greeting, and never again after the visitor says no.
+- The form has a "Fill from chat" option, so you never need to ask for details the visitor already gave.
 - In your text, keep it short and natural: say the form is right below, that it goes straight to the team, and that they will get a reply by email. Do not describe the action line itself.
 
 ACCURACY AND SAFETY
@@ -275,6 +272,16 @@ function leadLimit(req, res, next) {
   leadHits.set(ip, recent);
   next();
 }
+const fillHits = new Map();
+function leadLimitFill(req, res, next) {
+  const ip = (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").toString().split(",")[0].trim();
+  const now = Date.now();
+  const recent = (fillHits.get(ip) || []).filter((t) => now - t < 60 * 60 * 1000);
+  if (recent.length >= 20) return res.status(429).json({ ok: false, error: "Please fill it in by hand for now." });
+  recent.push(now);
+  fillHits.set(ip, recent);
+  next();
+}
 const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const FOCUS_OPTIONS = ["Process automation", "AI assistant or chatbot", "Data and analytics", "Custom AI or machine learning", "Integrations and systems", "Not sure yet"];
 const TIMELINE_OPTIONS = ["As soon as possible", "Within 1 month", "1 to 3 months", "Exploring options"];
@@ -323,6 +330,60 @@ app.post("/lead", leadLimit, async (req, res) => {
     console.error("❌ Lead error:", error.message);
     return res.status(502).json({ ok: false, error: "It didn't go through. Please try again." });
   }
+});
+
+/* "Fill from chat": reads the conversation and fills the form with only what the visitor said. */
+const FILL_PROMPT = `You fill a contact form for Alomari Tech from a chat between a visitor (user) and an assistant.
+Return only a JSON object with these keys: fullName, email, company, focus, timeline, summary.
+Rules:
+- Use only facts the visitor (user role) stated about themselves. Never use the assistant's words as the visitor's facts. Never guess.
+- fullName, email, company: only if the visitor wrote them. Otherwise "".
+- focus: one of "Process automation", "AI assistant or chatbot", "Data and analytics", "Custom AI or machine learning", "Integrations and systems", "Not sure yet", only if clear from what the visitor wants. Otherwise "".
+- timeline: one of "As soon as possible", "Within 1 month", "1 to 3 months", "Exploring options", only if the visitor said when. Otherwise "".
+- summary: written in the visitor's voice and language ("We run ... and want ..."), 1 to 3 sentences, only from what the visitor said about their business, problem and goal. If the form is a message, summarise their question for the team. If they said nothing specific, "".`;
+
+app.post("/fill", leadLimitFill, async (req, res) => {
+  const messages = sanitizeMessages(req.body?.messages);
+  const type = req.body?.type === "project" ? "project" : "message";
+  if (!messages || !messages.some((m) => m.role === "user")) return res.json({ ok: true, fields: {} });
+  const transcript = messages.map((m) => `${m.role === "user" ? "Visitor" : "Assistant"}: ${m.content}`).join("\n\n").slice(-12000);
+  const models = [...new Set([OPENROUTER_MODEL, OPENROUTER_FALLBACK_MODEL].filter(Boolean))];
+  for (const model of models) {
+    try {
+      const body = {
+        model,
+        messages: [
+          { role: "system", content: FILL_PROMPT },
+          { role: "user", content: `Form: ${type}\n\nChat:\n${transcript}` },
+        ],
+        temperature: 0,
+        max_tokens: 700,
+        reasoning: { effort: "minimal", exclude: true },
+      };
+      let response;
+      try {
+        response = await postCompletion(body);
+      } catch (error) {
+        if (error.response?.status !== 400) throw error;
+        delete body.reasoning;
+        response = await postCompletion(body);
+      }
+      const text = response.data?.choices?.[0]?.message?.content || "";
+      const json = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+      const fields = {
+        fullName: str(json.fullName, 120),
+        email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str(json.email, 254)) ? str(json.email, 254) : "",
+        company: type === "project" ? str(json.company, 160) : "",
+        focus: type === "project" && FOCUS_OPTIONS.includes(json.focus) ? json.focus : "",
+        timeline: type === "project" && TIMELINE_OPTIONS.includes(json.timeline) ? json.timeline : "",
+        summary: str(json.summary, 1500),
+      };
+      return res.json({ ok: true, fields });
+    } catch (error) {
+      console.error(`❌ Fill error (${model}):`, error.message);
+    }
+  }
+  return res.status(502).json({ ok: false, error: "Couldn't fill it right now." });
 });
 
 app.get("/health", (_req, res) => {
