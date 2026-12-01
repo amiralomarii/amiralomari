@@ -1,646 +1,615 @@
-(() => {
-  'use strict';
+const API_BASE = "https://amirai.onrender.com";
+const CHAT_ENDPOINT = `${API_BASE}/chat`;
+const MEMORY_KEY = "amir-ai-conversation-v10";
+const MEMORY_TTL = 7 * 24 * 60 * 60 * 1000;
+const MAX_STORED_MESSAGES = 30;
+const REQUEST_TIMEOUT = 90000;
 
-  const html = document.documentElement;
-  const body = document.body;
-  const doc = document.documentElement;
-  const clamp = (n, min = 0, max = 1) => Math.min(max, Math.max(min, n));
-  const lerp = (a, b, t) => a + (b - a) * t;
-  const round = (n, d = 2) => Number(n.toFixed(d));
+const chatBox = document.getElementById("chat-box");
+const input = document.getElementById("user-input");
+const sendBtn = document.getElementById("send-btn");
+const resetBtn = document.getElementById("reset-btn");
+const composer = document.getElementById("composer");
+const statusEl = document.getElementById("status");
+const statusText = document.getElementById("status-text");
+const MARK = document.querySelector(".brand .mark").innerHTML;
 
-  const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const coarseQuery = window.matchMedia('(pointer: coarse)');
-  const fineQuery = window.matchMedia('(pointer: fine)');
+let messageHistory = [];
+let requestInFlight = false;
+let serverVersion = 0;
 
-  const viewportWidth = () => Math.round(window.visualViewport?.width || window.innerWidth);
-  const viewportHeight = () => Math.round(window.visualViewport?.height || window.innerHeight);
+// Only used if an older server version is still running, so answers stay accurate during an update.
+const COMPATIBILITY_CONTEXT = {
+  role: "user",
+  content: `Context for Amir AI (do not mention it). Amir Majdi Alomari is the founder and chief executive of Alomari Tech, founded in 2022 to bring production-grade AI to businesses. It is a team of engineers across AI, cloud infrastructure, data science and operations. Six areas: AI development, process automation, data and analytics, cloud AI, chatbots and assistants, security and compliance. Delivery: Understand, Design, Build, Support. Milestones: Google Gemini Certified Educator (2025, valid through 2028); hosted the IOAI and Nutech AI Exhibition (2026); represented Alomari Tech at the 4th AI and Cybersecurity GCC Forum (2026). Contact: alomaritech@gmail.com (the only email to give). To start a project or send a message, use the buttons in the contact section at https://alomaritech.xyz/#contact. Answer briefly with clean Markdown, no em dashes, never invent facts.`,
+};
 
-  let reducedMotion = reducedMotionQuery.matches;
-  let motionProfile = 'desktop';
-  let lastScrollY = window.scrollY;
-  let scrollDirection = 0;
-  let raf = 0;
+// Starter buttons: the label is what the visitor sees; the prompt guides a focused answer.
+const STARTERS = {
+  company: {
+    label: "What does Alomari Tech build?",
+    prompt: "What does Alomari Tech build? Give a short opening line, then the six areas as compact bullets with a few words each.",
+  },
+  lead: {
+    label: "How does Amir lead the company?",
+    prompt: "How does Amir lead Alomari Tech? Cover his role, how he works with clients and engineers, and his principles. Keep it tight.",
+  },
+  fit: {
+    label: "Could AI automate my business?",
+    prompt: "Could AI automate parts of my business? Explain briefly how Alomari Tech would approach it (Understand, Design, Build, Support) with one realistic example, then ask me one question about my business.",
+  },
+  contact: {
+    label: "How can I work with Amir?",
+    prompt: "How can I work with Amir and Alomari Tech? Give the best ways to get in touch and what to include in a first message.",
+  },
+  arabic: {
+    label: "اسألني بالعربي",
+    prompt: "عرّفني باختصار على أمير العمري وشركة العمري تك وما الذي يبنونه. أجب بالعربية.",
+  },
+};
 
-  function resolveMotionProfile() {
-    reducedMotion = reducedMotionQuery.matches;
-    if (reducedMotion) return 'reduced';
-    const width = viewportWidth();
-    const coarse = coarseQuery.matches;
-    if (width <= 720 || (coarse && width <= 820)) return 'mobile';
-    if (width <= 1179 || coarse) return 'tablet';
-    return 'desktop';
+/* ---------- Setup ---------- */
+window.addEventListener("DOMContentLoaded", () => {
+  syncViewportHeight();
+  checkServer();
+  configureMarkdown();
+
+  const restored = loadMemory();
+  if (restored.length) {
+    messageHistory = restored;
+    restored.forEach((m, i) => {
+      if (m.role === "user") addUser(m.display || m.content, { animate: false });
+      else addBot(m.content, { animate: false, followups: i === restored.length - 1 ? m.followups : null, action: m.action });
+    });
+    scrollToBottom(false);
+  } else {
+    showWelcome();
   }
+  updateSendAvailability();
+  focusInputIfDesktop();
+});
 
-  function setMotionProfile(force = false) {
-    const next = resolveMotionProfile();
-    if (!force && next === motionProfile) return false;
-    motionProfile = next;
-    html.dataset.motion = next;
-    return true;
+window.addEventListener("resize", syncViewportHeight, { passive: true });
+window.visualViewport?.addEventListener("resize", syncViewportHeight, { passive: true });
+
+function syncViewportHeight() {
+  const h = window.visualViewport?.height || window.innerHeight;
+  if (h > 0) document.documentElement.style.setProperty("--app-height", `${Math.round(h)}px`);
+}
+
+const isTouch = () => window.matchMedia?.("(hover: none), (pointer: coarse)")?.matches ?? false;
+function focusInputIfDesktop() {
+  if (!isTouch() && !document.documentElement.classList.contains("is-embedded")) input.focus({ preventScroll: true });
+}
+
+/* ---------- Server status (the server sleeps when idle and needs a moment to wake) ---------- */
+function setStatus(state, text) {
+  statusEl.dataset.state = state;
+  statusText.textContent = text;
+}
+async function checkServer() {
+  setStatus("checking", "Connecting");
+  const slow = setTimeout(() => setStatus("waking", "Waking up, a few seconds"), 2500);
+  try {
+    const res = await fetch(`${API_BASE}/health`, { cache: "no-store" });
+    const data = await res.json().catch(() => ({}));
+    serverVersion = Number(data?.version) || 0;
+    setStatus("online", "Online");
+  } catch {
+    setStatus("waking", "Reconnecting");
+    setTimeout(checkServer, 8000);
+  } finally {
+    clearTimeout(slow);
   }
-  setMotionProfile(true);
+}
 
-  const isDesktop = () => motionProfile === 'desktop';
-  const isTablet = () => motionProfile === 'tablet';
-  const isMobile = () => motionProfile === 'mobile';
-
-  /* 0 → 1 while an element travels through the viewport. Because this is
-     calculated from geometry on every frame, all choreography reverses when
-     the visitor scrolls upward. */
-  function travelProgress(element, enter = .9, exit = .12) {
-    if (!element) return 0;
-    const r = element.getBoundingClientRect();
-    const vh = viewportHeight();
-    const start = vh * enter;
-    const end = vh * exit - r.height;
-    return clamp((start - r.top) / Math.max(1, start - end));
+/* ---------- Markdown ---------- */
+function configureMarkdown() {
+  if (window.marked?.setOptions) window.marked.setOptions({ breaks: true, gfm: true });
+  if (window.DOMPurify?.addHook) {
+    window.DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+      if (node.tagName === "A" && node.getAttribute("href")) {
+        const href = node.getAttribute("href");
+        if (!href.startsWith("mailto:") && !href.startsWith("#")) {
+          node.setAttribute("target", "_blank");
+          node.setAttribute("rel", "noopener noreferrer");
+        }
+      }
+    });
   }
+}
 
-  function viewportSigned(element) {
-    if (!element) return 0;
-    const r = element.getBoundingClientRect();
-    const vh = viewportHeight();
-    const center = r.top + r.height / 2;
-    const range = Math.max(vh * .55, (vh + r.height) * .36);
-    return clamp((center - vh * .5) / range, -1, 1);
+function escapeHtml(v) {
+  return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+// Pull out the hidden lines the model adds at the end: follow-up questions and an optional action button.
+function splitFollowups(text) {
+  let body = String(text || "");
+  let followups = [];
+  let action = null;
+  body = body.replace(/<<\s*(followups|action)\s*:([^>]*)>>/gi, (_m, kind, value) => {
+    if (kind.toLowerCase() === "followups") followups = value.split("|").map((v) => v.trim()).filter(Boolean).slice(0, 3);
+    else {
+      const parts = value.split("|").map((v) => v.trim());
+      const type = (parts[0] || "").toLowerCase();
+      if (type === "project") action = { type, focus: FOCUS.includes(parts[1]) ? parts[1] : "", summary: parts.slice(2).join(" ").trim() };
+      else if (type === "message") action = { type, summary: parts.slice(1).join(" ").trim() };
+    }
+    return "";
+  });
+  body = body.replace(/<<[\s\S]*$/, "").trim();
+  return { body, followups, action };
+}
+
+const FOCUS = ["Process automation", "AI assistant or chatbot", "Data and analytics", "Custom AI or machine learning", "Integrations and systems", "Not sure yet"];
+const TIMELINE = ["As soon as possible", "Within 1 month", "1 to 3 months", "Exploring options"];
+
+function renderMarkdown(text) {
+  const blocks = [];
+  const withMarkers = String(text || "").replace(/```([\w+-]*)\n([\s\S]*?)```/g, (_m, lang, code) => {
+    blocks.push({ lang: lang || "code", code });
+    return `\n\n@@CODE${blocks.length - 1}@@\n\n`;
+  });
+  let html = window.marked?.parse ? window.marked.parse(withMarkers) : `<p>${escapeHtml(withMarkers).replace(/\n/g, "<br>")}</p>`;
+  blocks.forEach((b, i) => {
+    const block = `<div class="code-block"><div class="code-head"><span>${escapeHtml(b.lang)}</span><button class="mini-btn copy-code" type="button">Copy</button></div><pre><code>${escapeHtml(b.code)}</code></pre></div>`;
+    html = html.replace(`<p>@@CODE${i}@@</p>`, block).replace(`@@CODE${i}@@`, block);
+  });
+  html = html.replace(/<table>/g, '<div class="table-wrap"><table>').replace(/<\/table>/g, "</table></div>");
+  return window.DOMPurify ? window.DOMPurify.sanitize(html, { ADD_ATTR: ["target"] }) : html;
+}
+
+function renderMath(el) {
+  if (!window.renderMathInElement) return;
+  window.renderMathInElement(el, {
+    delimiters: [{ left: "$$", right: "$$", display: true }, { left: "\\(", right: "\\)", display: false }, { left: "\\[", right: "\\]", display: true }],
+    throwOnError: false,
+  });
+}
+
+/* ---------- Messages ---------- */
+function showWelcome() {
+  chatBox.innerHTML = "";
+  chatBox.appendChild(document.getElementById("welcome-tpl").content.cloneNode(true));
+}
+function hideWelcome() {
+  document.getElementById("welcome")?.remove();
+}
+
+function addUser(text, { animate = true } = {}) {
+  hideWelcome();
+  const row = document.createElement("div");
+  row.className = `msg msg-user${animate ? "" : " no-anim"}`;
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.dir = "auto";
+  bubble.textContent = text;
+  row.appendChild(bubble);
+  chatBox.appendChild(row);
+  scrollToBottom();
+}
+
+function botShell({ animate = true } = {}) {
+  hideWelcome();
+  const row = document.createElement("div");
+  row.className = `msg msg-bot${animate ? "" : " no-anim"}`;
+  row.innerHTML = `<span class="mark" aria-hidden="true">${MARK}</span><div class="answer"></div>`;
+  chatBox.appendChild(row);
+  return { row, answer: row.querySelector(".answer") };
+}
+
+function addBot(content, { animate = true, followups = null, action = null } = {}) {
+  const { row, answer } = botShell({ animate });
+  fillAnswer(row, answer, content, { animate, followups, action });
+  return row;
+}
+
+function fillAnswer(row, answer, content, { animate = true, followups = null, action = null } = {}) {
+  document.querySelectorAll(".msg-bot.is-last").forEach((el) => el.classList.remove("is-last"));
+  document.querySelectorAll(".followups").forEach((el) => el.remove());
+  row.classList.add("is-last");
+
+  const prose = document.createElement("div");
+  prose.className = "prose";
+  prose.dir = "auto";
+  prose.innerHTML = renderMarkdown(content);
+  if (/[؀-ۿ]/.test(content.slice(0, 200))) prose.dir = "rtl";
+  if (prose.dir === "rtl") answer.dir = "rtl"; else answer.removeAttribute("dir");
+  if (animate) [...prose.children].forEach((el, i) => { el.classList.add("reveal"); el.style.animationDelay = `${Math.min(i * 70, 560)}ms`; });
+  answer.innerHTML = "";
+  answer.appendChild(prose);
+  renderMath(prose);
+
+  if (action?.type) answer.appendChild(leadForm(action));
+
+  const tools = document.createElement("div");
+  tools.className = "answer-tools";
+  tools.innerHTML = `<button class="mini-btn copy-answer" type="button">Copy</button>`;
+  tools.querySelector("button").addEventListener("click", (e) => copyText(prose.innerText, e.currentTarget));
+  answer.appendChild(tools);
+
+  if (followups?.length) {
+    const wrap = document.createElement("div");
+    wrap.className = "followups";
+    followups.forEach((q) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "followup";
+      b.dir = "auto";
+      b.textContent = q;
+      b.addEventListener("click", () => sendMessage(q));
+      wrap.appendChild(b);
+    });
+    answer.appendChild(wrap);
   }
+}
 
-  function viewportFocus(element) {
-    return 1 - Math.abs(viewportSigned(element));
+function thinking(answer) {
+  answer.innerHTML = `<div class="thinking" role="status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Thinking</span></div>`;
+  const waking = statusEl.dataset.state !== "online";
+  const note = setTimeout(() => {
+    const t = answer.querySelector(".thinking");
+    if (t) t.insertAdjacentHTML("beforeend", `<span class="note">${waking ? "Starting up. The first reply can take up to a minute." : "Still working on it."}</span>`);
+  }, waking ? 4000 : 15000);
+  return () => clearTimeout(note);
+}
+
+function scrollToBottom(smooth = true) {
+  requestAnimationFrame(() => chatBox.scrollTo({ top: chatBox.scrollHeight, behavior: smooth ? "smooth" : "auto" }));
+}
+
+// Long answers: keep the start of the answer in view instead of jumping to its end.
+function scrollToAnswer(row) {
+  requestAnimationFrame(() => {
+    const tall = row.offsetHeight > chatBox.clientHeight * 0.7;
+    if (tall) chatBox.scrollTo({ top: Math.max(0, row.offsetTop - 12), behavior: "smooth" });
+    else scrollToBottom();
+  });
+}
+
+/* ---------- Sending ---------- */
+function setBusy(busy) {
+  requestInFlight = busy;
+  chatBox.setAttribute("aria-busy", String(busy));
+  resetBtn.disabled = busy;
+  document.querySelectorAll(".starter, .starter-ar, .followup").forEach((b) => { b.disabled = busy; });
+  updateSendAvailability();
+}
+function updateSendAvailability() {
+  sendBtn.disabled = requestInFlight || input.value.trim().length === 0;
+}
+
+function requestMessages() {
+  const history = messageHistory.map(({ role, content }) => ({ role, content }));
+  return serverVersion >= 7 ? history : [COMPATIBILITY_CONTEXT, ...history];
+}
+
+async function sendMessage(text = null, display = null, { retry = false } = {}) {
+  if (requestInFlight) return;
+  const content = String(text ?? input.value).trim();
+  if (!content) return;
+  const shown = String(display || content).trim();
+
+  if (!retry) {
+    addUser(shown);
+    messageHistory.push({ role: "user", content, display: shown !== content ? shown : undefined });
+    trimHistory();
+    persistMemory();
+    input.value = "";
+    autoGrow();
   }
+  setBusy(true);
 
-  /* ------------------------------------------------------------------
-     Header + mobile menu
-     ------------------------------------------------------------------ */
-  const header = document.querySelector('[data-header]');
-  const menuToggle = document.querySelector('.menu-toggle');
-  const mobileNav = document.querySelector('.mobile-nav');
-  const mobileBackdrop = document.querySelector('.mobile-nav__backdrop');
+  const { row, answer } = botShell();
+  const stopNote = thinking(answer);
+  scrollToBottom();
 
-  const closeMenu = () => {
-    if (!menuToggle || !mobileNav) return;
-    menuToggle.setAttribute('aria-expanded', 'false');
-    menuToggle.setAttribute('aria-label', 'Open navigation');
-    mobileNav.classList.remove('is-open');
-    mobileNav.setAttribute('aria-hidden', 'true');
-    body.classList.remove('menu-open');
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+    const streaming = serverVersion >= 9;
+    const res = await fetch(streaming ? `${API_BASE}/chat/stream` : CHAT_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: requestMessages() }),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      clearTimeout(timer);
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || "The assistant could not respond.");
+    }
+
+    let reply = "";
+    if (streaming && res.body) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      const live = startLive(row, answer, stopNote);
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        reply += decoder.decode(value, { stream: true });
+        live.update(reply);
+      }
+      await live.finish();
+    } else {
+      const data = await res.json().catch(() => ({}));
+      reply = data?.choices?.[0]?.message?.content || "";
+    }
+    clearTimeout(timer);
+    reply = reply.trim();
+    if (!reply) throw new Error("No reply came back.");
+
+    const { body, followups, action } = splitFollowups(reply);
+    stopNote();
+    fillAnswer(row, answer, body, { followups, action, animate: !streaming });
+    if (action) revealForm(answer.querySelector(".lead"));
+    messageHistory.push({ role: "assistant", content: body, followups, action });
+    trimHistory();
+    persistMemory();
+    setStatus("online", "Online");
+    if (!streaming) scrollToAnswer(row);
+  } catch (error) {
+    stopNote();
+    const msg = error.name === "AbortError" ? "It took too long to answer. Please try again." : error.message || "Please try again in a moment.";
+    answer.innerHTML = `<div class="error" role="alert"><strong>Couldn't get a reply just now.</strong><span>${escapeHtml(msg)}</span><br><button class="mini-btn" type="button">Try again</button></div>`;
+    answer.querySelector("button").addEventListener("click", () => { row.remove(); sendMessage(content, shown, { retry: true }); });
+    scrollToBottom();
+  } finally {
+    setBusy(false);
+    focusInputIfDesktop();
+  }
+}
+
+// Shows the answer as it is being written. Text arrives from the server in uneven bursts,
+// so it is released at a steady, word-by-word pace instead, which reads smoothly.
+function startLive(row, answer, stopNote) {
+  let prose = null, target = "", shown = 0, frame = 0, follow = true, done = null, last = 0;
+  const onScroll = () => { follow = chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight < 80; };
+  chatBox.addEventListener("scroll", onScroll, { passive: true });
+  const clean = (t) => {
+    let v = t.replace(/<<[\s\S]*$/, "").replace(/<$/, "");
+    if ((v.match(/\*\*/g) || []).length % 2) v += "**"; // close bold that is still being written
+    if ((v.match(/```/g) || []).length % 2) v += "\n```";
+    return v;
   };
-
-  const openMenu = () => {
-    if (!menuToggle || !mobileNav) return;
-    menuToggle.setAttribute('aria-expanded', 'true');
-    menuToggle.setAttribute('aria-label', 'Close navigation');
-    mobileNav.classList.add('is-open');
-    mobileNav.setAttribute('aria-hidden', 'false');
-    body.classList.add('menu-open');
+  const tick = (now) => {
+    frame = 0;
+    const dt = Math.min(64, last ? now - last : 16);
+    last = now;
+    const backlog = target.length - shown;
+    if (backlog > 0) {
+      // About 90 characters a second, faster when a lot is waiting or the reply has finished.
+      const rate = Math.min(900, (done ? 160 : 90) + backlog * (done ? 1.6 : 2.2));
+      shown = Math.min(target.length, shown + Math.max(1, (rate * dt) / 1000));
+      let cut = Math.floor(shown);
+      if (cut < target.length) { const sp = target.lastIndexOf(" ", cut); if (sp > 0 && cut - sp < 24) cut = sp; }
+      if (!prose) {
+        stopNote();
+        answer.innerHTML = "";
+        prose = document.createElement("div");
+        prose.className = "prose is-streaming";
+        prose.dir = "auto";
+        answer.appendChild(prose);
+      }
+      prose.innerHTML = renderMarkdown(clean(target.slice(0, cut)));
+      const tall = row.offsetHeight > chatBox.clientHeight * 0.7;
+      if (follow && !tall) chatBox.scrollTop = chatBox.scrollHeight;
+    }
+    if (shown < target.length || !done) frame = requestAnimationFrame(tick);
+    else { chatBox.removeEventListener("scroll", onScroll); done(); }
   };
+  return {
+    update(text) { target = text; if (!frame) frame = requestAnimationFrame(tick); },
+    // Resolves once everything received has been shown.
+    finish() {
+      return new Promise((resolve) => {
+        done = resolve;
+        if (!frame) frame = requestAnimationFrame(tick);
+      });
+    },
+  };
+}
 
-  menuToggle?.addEventListener('click', () => menuToggle.getAttribute('aria-expanded') === 'true' ? closeMenu() : openMenu());
-  mobileBackdrop?.addEventListener('click', closeMenu);
-  document.addEventListener('keydown', event => { if (event.key === 'Escape') closeMenu(); });
+// Bring a new form fully into view inside the chat (never scrolls the page around it).
+function revealForm(form) {
+  if (!form) return;
+  requestAnimationFrame(() => {
+    const box = chatBox.getBoundingClientRect(), r = form.getBoundingClientRect();
+    const over = r.bottom - box.bottom + 16;
+    if (over > 0) chatBox.scrollTo({ top: chatBox.scrollTop + Math.min(over, r.top - box.top - 12), behavior: "smooth" });
+  });
+}
 
-  const headerOffset = () => isMobile() ? 78 : 94;
-  document.querySelectorAll('[data-scroll-link][href^="#"]').forEach(link => {
-    link.addEventListener('click', event => {
-      const target = document.querySelector(link.getAttribute('href'));
-      if (!target) return;
-      event.preventDefault();
-      closeMenu();
-      const top = target.getBoundingClientRect().top + window.scrollY - headerOffset();
-      window.scrollTo({ top: Math.max(0, top), behavior: reducedMotion ? 'auto' : 'smooth' });
+/* A small, clean dropdown that matches the chat (used instead of the browser's own select). */
+function picker(el, list, value) {
+  const id = `pick-${Math.random().toString(36).slice(2, 8)}`;
+  el.innerHTML = `<input type="hidden" name="${el.dataset.name}">
+    <button type="button" class="pick-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="${id}"><span class="pick-val"></span><svg class="pick-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <ul class="pick-menu" id="${id}" role="listbox" hidden>${list.map((v) => `<li role="option" tabindex="-1" data-v="${escapeHtml(v)}"><span>${escapeHtml(v)}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></li>`).join("")}</ul>`;
+  const input = el.querySelector("input"), btn = el.querySelector(".pick-btn"), val = el.querySelector(".pick-val"), menu = el.querySelector(".pick-menu");
+  const items = [...menu.querySelectorAll("li")];
+  const set = (v) => {
+    input.value = v;
+    val.textContent = v || el.dataset.placeholder;
+    el.classList.toggle("has-value", !!v);
+    items.forEach((li) => li.setAttribute("aria-selected", String(li.dataset.v === v)));
+  };
+  const close = (focus = true) => {
+    menu.hidden = true;
+    el.classList.remove("open", "up");
+    el.closest(".lead")?.classList.remove("menu-open");
+    btn.setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", outside, true);
+    if (focus) btn.focus();
+  };
+  const outside = (e) => { if (!el.contains(e.target)) close(false); };
+  const open = () => {
+    document.querySelectorAll(".pick.open").forEach((p) => p !== el && p.querySelector(".pick-menu")?.setAttribute("hidden", ""));
+    menu.hidden = false;
+    el.classList.add("open");
+    el.closest(".lead")?.classList.add("menu-open");
+    btn.setAttribute("aria-expanded", "true");
+    // Open upwards if there is not enough room below inside the chat.
+    const box = chatBox.getBoundingClientRect(), r = btn.getBoundingClientRect();
+    if (box.bottom - r.bottom < menu.offsetHeight + 12 && r.top - box.top > menu.offsetHeight + 12) el.classList.add("up");
+    else {
+      const over = r.bottom + menu.offsetHeight + 12 - box.bottom;
+      if (over > 0) chatBox.scrollBy({ top: over, behavior: "smooth" });
+    }
+    (items.find((li) => li.dataset.v === input.value) || items[0]).focus();
+    document.addEventListener("pointerdown", outside, true);
+  };
+  btn.addEventListener("click", () => (menu.hidden ? open() : close()));
+  btn.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(); } });
+  items.forEach((li, i) => {
+    li.addEventListener("click", () => { set(li.dataset.v); close(); });
+    li.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); items[Math.min(i + 1, items.length - 1)].focus(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); items[Math.max(i - 1, 0)].focus(); }
+      else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); set(li.dataset.v); close(); }
+      else if (e.key === "Escape" || e.key === "Tab") { close(e.key === "Escape"); }
     });
   });
+  set(value);
+}
 
-  /* ------------------------------------------------------------------
-     Custom desktop scroll rail. Native wheel / trackpad physics remain intact.
-     ------------------------------------------------------------------ */
-  const scrollRail = document.querySelector('.custom-scroll');
-  const scrollThumb = document.querySelector('.custom-scroll__thumb');
-  let thumbHeight = 60;
-  let thumbTravel = 0;
-  let draggingThumb = false;
-  let dragStartY = 0;
-  let dragStartScroll = 0;
-  let railTimer = 0;
-
-  function measureScrollbar() {
-    if (!scrollRail || !scrollThumb || !isDesktop()) return;
-    const railHeight = scrollRail.clientHeight;
-    const total = Math.max(viewportHeight(), doc.scrollHeight);
-    const ratio = viewportHeight() / total;
-    thumbHeight = clamp(railHeight * ratio, 48, 105);
-    thumbTravel = Math.max(0, railHeight - thumbHeight);
-    scrollThumb.style.height = `${thumbHeight}px`;
-  }
-
-  function wakeScrollRail() {
-    if (!scrollRail || !isDesktop()) return;
-    scrollRail.classList.add('is-active');
-    clearTimeout(railTimer);
-    railTimer = setTimeout(() => scrollRail.classList.remove('is-active'), 760);
-  }
-
-  function updateScrollbar(scrollY, maxScroll) {
-    if (!scrollThumb || !isDesktop()) return;
-    const p = maxScroll <= 0 ? 0 : scrollY / maxScroll;
-    scrollThumb.style.transform = `translate3d(-50%,${round(thumbTravel * p)}px,0)`;
-  }
-
-  if (scrollRail && scrollThumb) {
-    scrollRail.addEventListener('pointerdown', event => {
-      if (!isDesktop()) return;
-      if (event.target === scrollThumb || scrollThumb.contains(event.target)) {
-        draggingThumb = true;
-        dragStartY = event.clientY;
-        dragStartScroll = window.scrollY;
-        scrollRail.classList.add('is-dragging');
-        scrollThumb.setPointerCapture?.(event.pointerId);
-      } else {
-        const r = scrollRail.getBoundingClientRect();
-        const maxScroll = Math.max(1, doc.scrollHeight - viewportHeight());
-        const p = clamp((event.clientY - r.top - thumbHeight / 2) / Math.max(1, r.height - thumbHeight));
-        window.scrollTo({ top: p * maxScroll, behavior: reducedMotion ? 'auto' : 'smooth' });
-      }
-      event.preventDefault();
-    });
-
-    scrollThumb.addEventListener('pointermove', event => {
-      if (!draggingThumb) return;
-      const maxScroll = Math.max(1, doc.scrollHeight - viewportHeight());
-      const delta = event.clientY - dragStartY;
-      const next = dragStartScroll + (thumbTravel ? delta / thumbTravel * maxScroll : 0);
-      window.scrollTo(0, clamp(next, 0, maxScroll));
-    });
-
-    const endDrag = event => {
-      if (!draggingThumb) return;
-      draggingThumb = false;
-      scrollRail.classList.remove('is-dragging');
-      try { scrollThumb.releasePointerCapture?.(event.pointerId); } catch (_) {}
-    };
-    scrollThumb.addEventListener('pointerup', endDrag);
-    scrollThumb.addEventListener('pointercancel', endDrag);
-  }
-
-  /* ------------------------------------------------------------------
-     Signature motion scenes
-     ------------------------------------------------------------------ */
-  const hero = document.querySelector('[data-hero]');
-  const heroCopy = document.querySelector('[data-hero-copy]');
-  const heroMedia = document.querySelector('[data-hero-media]');
-
-  const manifesto = document.querySelector('[data-manifesto]');
-  const manifestoStats = [...document.querySelectorAll('.manifesto-stats article')];
-  const workIntro = document.querySelector('.work-intro');
-  const caseCards = [...document.querySelectorAll('[data-case-card]')];
-  const capabilityList = document.querySelector('[data-capability-list]');
-  const capabilityMarker = capabilityList?.querySelector('.capabilities-marker');
-  const capabilityItems = [...document.querySelectorAll('[data-capability-item]')];
-  const processScene = document.querySelector('[data-horizontal]');
-  const processCards = [...document.querySelectorAll('.process-card')];
-  const assistantScene = document.querySelector('[data-assistant-scene]');
-  const assistantCopy = document.querySelector('[data-assistant-copy]');
-  const assistantDevice = document.querySelector('[data-assistant-device]');
-  const profileScene = document.querySelector('[data-profile-scene]');
-  const footerScene = document.querySelector('[data-footer-scene]');
-  const darkSections = [...document.querySelectorAll('.capabilities,.assistant-scene,.site-footer')];
-  const navLinks = [...document.querySelectorAll('.desktop-nav a[href^="#"]')];
-  const navSections = ['work','capabilities','assistant'].map(id => document.getElementById(id)).filter(Boolean);
-  const webPointer = document.querySelector('.demo-pointer');
-
-  const automationCards = caseCards.map(card => {
-    if (card.dataset.caseType !== 'automation') return null;
-    const path = card.querySelector('.flow-base');
-    const dot = card.querySelector('.flow-dot');
-    return {
-      card,
-      path,
-      dot,
-      length: path?.getTotalLength?.() || 0,
-      steps: [...card.querySelectorAll('.workflow-step')]
-    };
-  }).filter(Boolean);
-
-  function setIndexPulse(root, value) {
-    root?.style.setProperty('--index-line', String(clamp(.32 + value * .68)));
-  }
-
-  function renderHero(scrollY) {
-    if (!hero) return;
-    const vh = viewportHeight();
-    const end = Math.max(vh * .82, hero.offsetHeight * .84);
-    const p = clamp(scrollY / end);
-
-    hero.style.setProperty('--hero-accent-p', String(round(p,4)));
-
-    if (reducedMotion) {
-      hero.style.setProperty('--hero-image-y', '0px');
-      return;
-    }
-
-    if (isDesktop()) {
-      hero.style.setProperty('--hero-l1x', `${round(lerp(0,-54,p))}px`);
-      hero.style.setProperty('--hero-l2x', `${round(lerp(0,38,p))}px`);
-      hero.style.setProperty('--hero-l3x', `${round(lerp(0,-26,p))}px`);
-      hero.style.setProperty('--hero-l4x', `${round(lerp(0,24,p))}px`);
-      hero.style.setProperty('--hero-l1y', `${round(lerp(0,-5,p))}px`);
-      hero.style.setProperty('--hero-l2y', `${round(lerp(0,5,p))}px`);
-      hero.style.setProperty('--hero-media-x', `${round(lerp(0,24,p))}px`);
-      hero.style.setProperty('--hero-media-y', `${round(lerp(0,-18,p))}px`);
-      hero.style.setProperty('--hero-media-r', `${round(lerp(0,.75,p),3)}deg`);
-      hero.style.setProperty('--hero-image-y', `${round(lerp(18,-20,p))}px`);
-      hero.style.setProperty('--hero-caption-y', `${round(lerp(-2,4,p))}px`);
-    } else if (isTablet()) {
-      hero.style.setProperty('--hero-media-y', `${round(lerp(0,-11,p))}px`);
-      hero.style.setProperty('--hero-image-y', `${round(lerp(6,-7,p))}px`);
-      hero.style.setProperty('--hero-caption-y', `${round(lerp(0,2,p))}px`);
-    } else {
-      hero.style.setProperty('--hero-image-y', '0px');
-      hero.style.setProperty('--hero-caption-y', '0px');
-    }
-
-    hero.style.setProperty('--hero-cue-y', `${round(p * 10)}px`);
-    hero.style.setProperty('--hero-cue-o', String(round(1 - p * .9, 3)));
-  }
-
-  function renderManifesto() {
-    if (!manifesto) return;
-    const p = travelProgress(manifesto, .9, .24);
-    manifesto.style.setProperty('--manifesto-p', String(round(p, 4)));
-    manifesto.style.setProperty('--manifesto-shift', `${round(lerp(18,-10,p))}px`);
-    setIndexPulse(manifesto, p);
-    manifestoStats.forEach((item, i) => {
-      const start = .08 + i * .1;
-      const local = clamp((p - start) / .42);
-      item.style.setProperty('--stat-p', String(round(local, 4)));
-      item.style.setProperty('--stat-y', `${round(lerp(12,-3,local))}px`);
-    });
-  }
-
-  function renderWorkIntro() {
-    if (!workIntro || reducedMotion) return;
-    const signed = viewportSigned(workIntro);
-    const focus = viewportFocus(workIntro);
-    const amp = isDesktop() ? 42 : isTablet() ? 14 : 0;
-    workIntro.style.setProperty('--work-title-x', `${round(signed * amp)}px`);
-    workIntro.style.setProperty('--work-note-x', `${round(-signed * amp * .75)}px`);
-    setIndexPulse(workIntro, focus);
-  }
-
-  function renderCases() {
-    caseCards.forEach(card => {
-      const p = travelProgress(card, .92, .1);
-      const signed = viewportSigned(card);
-      const focus = viewportFocus(card);
-      card.style.setProperty('--case-p', String(round(p,4)));
-      card.style.setProperty('--case-focus', String(round(focus,4)));
-      card.style.setProperty('--case-lift', `${round((1-focus) * (isDesktop() ? 9 : isTablet() ? 4 : 0))}px`);
-      card.style.setProperty('--case-copy-y', `${round(signed * (isDesktop() ? 14 : 0))}px`);
-      card.style.setProperty('--case-stage-y', `${round(-signed * (isDesktop() ? 13 : 0))}px`);
-      card.style.setProperty('--case-shadow-y', `${round(focus * 12)}px`);
-      card.style.setProperty('--case-shadow-blur', `${round(focus * 28)}px`);
-      card.style.setProperty('--case-shadow-a', String(round(.05 + focus * .035,3)));
-      card.style.setProperty('--case-border-a', String(round(.13 + focus * .12,3)));
-      setIndexPulse(card, focus);
-
-      const stage = card.querySelector('.automation-stage,.web-stage,.ask-stage');
-      stage?.classList.toggle('is-focused', focus > .56);
-
-      if (card.dataset.caseType === 'web') {
-        const amp = isDesktop() ? 1 : isTablet() ? .58 : .34;
-        card.style.setProperty('--web-back-x', `${round(-signed * 30 * amp)}px`);
-        card.style.setProperty('--web-back-y', `${round(signed * 24 * amp)}px`);
-        card.style.setProperty('--web-front-x', `${round(signed * 22 * amp)}px`);
-        card.style.setProperty('--web-front-y', `${round(-signed * 20 * amp)}px`);
-        card.style.setProperty('--web-phone-x', `${round(-signed * 34 * amp)}px`);
-        card.style.setProperty('--web-phone-y', `${round(signed * 30 * amp)}px`);
-        card.style.setProperty('--web-back-r', `${round(1.35 + signed * 1.15 * amp,3)}deg`);
-        card.style.setProperty('--web-front-r', `${round(-.8 - signed * .95 * amp,3)}deg`);
-        card.style.setProperty('--web-phone-r', `${round(1.5 + signed * 1.6 * amp,3)}deg`);
-        card.style.setProperty('--web-scale', String(round(.97 + focus * .035,4)));
-        card.style.setProperty('--web-line-p', String(round(focus,4)));
-
-        const pointerP = clamp((p - .12) / .74);
-        const px = lerp(25, 76, pointerP);
-        const py = 50 + Math.sin(pointerP * Math.PI * 1.65) * 17;
-        card.style.setProperty('--web-pointer-x', `${round(px,2)}%`);
-        card.style.setProperty('--web-pointer-y', `${round(py,2)}%`);
-        card.style.setProperty('--web-pointer-o', String(round(clamp((focus-.18)/.55),3)));
-      }
-
-      if (card.dataset.caseType === 'ask') {
-        const amp = isDesktop() ? 1 : isTablet() ? .55 : .22;
-        card.style.setProperty('--ask-command-x', `${round(signed * 28 * amp)}px`);
-        card.style.setProperty('--ask-command-y', `${round(signed * 9 * amp)}px`);
-        card.style.setProperty('--ask-answer-x', `${round(-signed * 24 * amp)}px`);
-        card.style.setProperty('--ask-answer-y', `${round(-signed * 8 * amp)}px`);
-        card.style.setProperty('--ask-query-x', `${round(signed * 18 * amp)}px`);
-        card.classList.toggle('is-command-sent', p > .34);
-        card.classList.toggle('is-answer-ready', p > .51);
-        card.classList.toggle('is-queries-ready', p > .67);
-      }
-    });
-
-    automationCards.forEach(({card,path,dot,length,steps}) => {
-      if (!path || !dot || !length) return;
-      const p = travelProgress(card, .9, .12);
-      const signalP = clamp((p - .04) / .91);
-      card.style.setProperty('--flow-offset', String(round(100 - signalP * 100,3)));
-      card.style.setProperty('--flow-dot-opacity', String(signalP > .01 && signalP < .995 ? 1 : .25));
-      const point = path.getPointAtLength(length * signalP);
-      dot.setAttribute('cx', round(point.x, 2));
-      dot.setAttribute('cy', round(point.y, 2));
-
-      const thresholds = [.05,.29,.54,.78];
-      let current = 0;
-      for (let i=0;i<thresholds.length;i++) if (signalP >= thresholds[i]) current = i;
-      steps.forEach((step,i) => {
-        step.classList.toggle('is-current', i === current && signalP < .985);
-        step.classList.toggle('is-complete', signalP >= Math.min(.98, thresholds[i] + .16));
-      });
-    });
-  }
-
-  function renderCapabilities() {
-    if (!capabilityItems.length || !capabilityList) return;
-    let active = 0;
-    let best = Infinity;
-    const targetY = viewportHeight() * .52;
-    capabilityItems.forEach((item, index) => {
-      const r = item.getBoundingClientRect();
-      const center = r.top + r.height / 2;
-      const distance = Math.abs(center - targetY);
-      const rowFocus = clamp(1 - distance / Math.max(viewportHeight() * .48, 320));
-      item.style.setProperty('--row-focus', String(round(rowFocus,4)));
-      item.style.setProperty('--row-x', `${round(rowFocus * (isDesktop() ? 18 : 7))}px`);
-      if (distance < best) { best = distance; active = index; }
-    });
-    capabilityItems.forEach((item,index) => item.classList.toggle('is-active', index === active));
-    if (capabilityMarker) {
-      const item = capabilityItems[active];
-      const markerH = isMobile() ? 36 : 52;
-      const y = item.offsetTop + item.offsetHeight / 2 - markerH / 2;
-      capabilityList.style.setProperty('--cap-marker-y', `${round(y)}px`);
-    }
-    const section = document.getElementById('capabilities');
-    if (section) setIndexPulse(section, viewportFocus(section));
-  }
-
-  function renderProcess() {
-    if (!processScene || !processCards.length) return;
-    const vh = viewportHeight();
-    const track = processScene.querySelector('[data-horizontal-track]');
-    if (!track) return;
-    const bounds = track.getBoundingClientRect();
-    const n = processCards.length;
-    const inView = bounds.bottom > vh * .15 && bounds.top < vh * .85;
-    let p, current;
-
-    if (isMobile()) {
-      /* On phones the cards are stacked: highlight each actual card as it
-         crosses the reading zone, not according to the section's total size. */
-      const focusY = vh * .46;
-      current = processCards.findIndex(card => {
-        const r = card.getBoundingClientRect();
-        return r.top <= focusY && r.bottom >= focusY;
-      });
-      if (current < 0) {
-        current = processCards.reduce((best, card, i) => {
-          const r = card.getBoundingClientRect();
-          const distance = Math.abs((r.top + r.bottom) * .5 - focusY);
-          return distance < best.distance ? {index:i, distance} : best;
-        }, {index:0, distance:Infinity}).index;
-      }
-      p = (current + .5) / n;
-    } else {
-      /* Start step 01 only as the cards enter the usable reading area and
-         reach step 04 while the last card is still visible. */
-      const start = vh * .72;
-      const end = vh * .30 - bounds.height;
-      p = clamp((start - bounds.top) / Math.max(1, start - end));
-      current = Math.min(n - 1, Math.floor(p * n));
-    }
-
-    processScene.style.setProperty('--process-p', String(round(p,4)));
-    setIndexPulse(processScene, viewportFocus(processScene));
-    processCards.forEach((card,i) => {
-      const center = (i + .5) / n;
-      const local = clamp(1 - Math.abs(p - center) * n * 1.25);
-      const passed = i < current || (p >= 1 && !inView);
-      card.classList.toggle('is-passed', passed);
-      card.classList.toggle('is-current', i === current && inView);
-      card.style.setProperty('--process-card-y', `${round((1-local) * (isDesktop() ? 8 : 3))}px`);
-      card.style.setProperty('--process-card-r', `${round((i%2?1:-1) * local * (isDesktop()? .45:.15),3)}deg`);
-      card.style.setProperty('--process-card-glow', String(round(.35 + local*.55,3)));
-    });
-  }
-
-  function renderAssistant() {
-    if (!assistantScene) return;
-    const signed = viewportSigned(assistantScene);
-    const focus = viewportFocus(assistantScene);
-    const active = focus > .32;
-    assistantScene.classList.toggle('is-scene-active', active);
-    assistantScene.style.setProperty('--assistant-focus', String(round(focus,4)));
-    assistantDevice?.style.setProperty('--assistant-ring-a', String(round(focus*.15,4)));
-    setIndexPulse(assistantScene, focus);
-    if (reducedMotion) return;
-
-    // Keep the live iframe on a stable, untransformed pixel grid. The adjacent
-    // editorial copy can still respond to scrolling without rasterizing chat text.
-    assistantCopy?.style.setProperty('--assistant-copy-x',
-      isDesktop() ? `${round(-signed * 16)}px` : '0px');
-  }
-
-  function renderProfile() {
-    if (!profileScene || reducedMotion) return;
-    const signed = viewportSigned(profileScene);
-    const focus = viewportFocus(profileScene);
-    const imageAmp = isDesktop() ? 24 : isTablet() ? 10 : 0;
-    const copyAmp = isDesktop() ? 14 : 0;
-    profileScene.style.setProperty('--profile-image-y', `${round(signed * imageAmp)}px`);
-    profileScene.style.setProperty('--profile-caption-y', `${round(-signed * imageAmp * .12)}px`);
-    profileScene.style.setProperty('--profile-copy-x', `${round(-signed * copyAmp)}px`);
-    setIndexPulse(profileScene, focus);
-  }
-
-  function renderFooter() {
-    if (!footerScene || reducedMotion) return;
-    const p = travelProgress(footerScene, .96, .22);
-    const signed = viewportSigned(footerScene);
-    footerScene.style.setProperty('--footer-copy-x', `${round(signed * (isDesktop() ? 20 : 0))}px`);
-    footerScene.style.setProperty('--footer-arrow-r', `${round(lerp(-12,12,p),2)}deg`);
-    footerScene.style.setProperty('--footer-arrow-x', `${round(lerp(5,-3,p))}px`);
-    footerScene.style.setProperty('--footer-arrow-y', `${round(lerp(5,-3,p))}px`);
-    setIndexPulse(footerScene, viewportFocus(footerScene));
-  }
-
-  function renderHeader(scrollY) {
-    if (!header) return;
-    header.classList.toggle('is-scrolled', scrollY > 20);
-    if ((isMobile() || isTablet()) && !body.classList.contains('menu-open')) {
-      const hide = scrollDirection > 0 && scrollY > 220;
-      header.classList.toggle('is-hidden', hide);
-    } else {
-      header.classList.remove('is-hidden');
-    }
-
-    const probe = Math.min(viewportHeight() * .12, 105);
-    const onDark = darkSections.some(section => {
-      const r = section.getBoundingClientRect();
-      return r.top <= probe && r.bottom >= probe;
-    });
-    body.classList.toggle('on-dark', onDark);
-  }
-
-  function renderNavigation() {
-    if (!navSections.length) return;
-    let current = null;
-    let score = Infinity;
-    navSections.forEach(section => {
-      const r = section.getBoundingClientRect();
-      if (r.bottom <= 0 || r.top >= viewportHeight()) return;
-      const distance = Math.abs(r.top - viewportHeight() * .24);
-      if (distance < score) { score = distance; current = section.id; }
-    });
-    navLinks.forEach(link => link.classList.toggle('is-active', !!current && link.getAttribute('href') === `#${current}`));
-  }
-
-  function render() {
-    raf = 0;
-    const scrollY = window.scrollY || doc.scrollTop;
-    const delta = scrollY - lastScrollY;
-    if (Math.abs(delta) > 1) {
-      scrollDirection = delta > 0 ? 1 : -1;
-      html.dataset.scrollDirection = scrollDirection > 0 ? 'down' : 'up';
-    }
-    lastScrollY = scrollY;
-
-    const maxScroll = Math.max(1, doc.scrollHeight - viewportHeight());
-    updateScrollbar(scrollY, maxScroll);
-    renderHeader(scrollY);
-    renderHero(scrollY);
-    renderManifesto();
-    renderWorkIntro();
-    renderCases();
-    renderCapabilities();
-    renderProcess();
-    renderAssistant();
-    renderProfile();
-    renderFooter();
-    renderNavigation();
-  }
-
-  const requestRender = () => {
-    wakeScrollRail();
-    if (!raf) raf = requestAnimationFrame(render);
-  };
-
-  /* Desktop-only magnetic microinteraction. */
-  const magneticBindings = new WeakSet();
-  function bindMagnetics() {
-    if (!isDesktop() || reducedMotion || !fineQuery.matches) return;
-    document.querySelectorAll('.magnetic').forEach(el => {
-      if (magneticBindings.has(el)) return;
-      magneticBindings.add(el);
-      el.addEventListener('pointermove', event => {
-        const r = el.getBoundingClientRect();
-        const x = clamp((event.clientX - r.left - r.width / 2) * .05, -5, 5);
-        const y = clamp((event.clientY - r.top - r.height / 2) * .05, -3, 3);
-        el.style.transform = `translate3d(${round(x)}px,${round(y)}px,0)`;
-      });
-      el.addEventListener('pointerleave', () => { el.style.transform = ''; });
-    });
-  }
-
-  /* Desktop-only pointer light. It adds depth without changing layout. */
-  const spotlightBindings = new WeakSet();
-  function bindSpotlights() {
-    if (!isDesktop() || reducedMotion || !fineQuery.matches) return;
-    document.querySelectorAll('.case-card,.assistant-device,.profile-photo').forEach(el => {
-      if (spotlightBindings.has(el)) return;
-      spotlightBindings.add(el);
-      el.addEventListener('pointermove', event => {
-        const r = el.getBoundingClientRect();
-        el.style.setProperty('--pointer-x', `${round(event.clientX-r.left)}px`);
-        el.style.setProperty('--pointer-y', `${round(event.clientY-r.top)}px`);
-        el.style.setProperty('--pointer-o', '.9');
-      });
-      el.addEventListener('pointerleave', () => el.style.setProperty('--pointer-o', '0'));
-    });
-  }
-
-  /* Assistant prompt helpers. */
-  document.querySelectorAll('[data-prompt-target]').forEach(button => {
-    button.addEventListener('click', async () => {
-      const frame = document.getElementById(button.getAttribute('data-prompt-target'));
-      if (!frame) return;
-      const prompt = button.textContent.trim();
-      const original = button.textContent;
-      try {
-        await navigator.clipboard.writeText(prompt);
-        button.textContent = 'Copied · paste in assistant';
-        setTimeout(() => { button.textContent = original; }, 1400);
-      } catch (_) {}
-      frame.focus();
-    });
+/* ---------- Contact forms inside the chat ----------
+   Same forms as alomaritech.xyz, sent to the same place, so the team gets them by email. */
+function leadForm(action) {
+  if (action.sent) return sentCard(action.sent);
+  const isProject = action.type === "project";
+  const card = document.createElement("form");
+  card.className = "lead";
+  card.noValidate = true;
+  card.innerHTML = `
+    <div class="lead-head"><strong>${isProject ? "Start a project" : "Send a message"}</strong><span>Goes straight to the Alomari Tech team. They reply by email.</span></div>
+    <div class="lead-grid">
+      <input name="fullName" autocomplete="name" maxlength="120" placeholder="Your name" aria-label="Your name">
+      <input name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" placeholder="Email" aria-label="Email">
+      ${isProject ? `<input name="company" autocomplete="organization" maxlength="160" placeholder="Company" aria-label="Company (optional)">
+      <div class="pick" data-name="timeline" data-placeholder="When to start"></div>
+      <div class="pick lead-wide" data-name="focus" data-placeholder="What do you need help with?"></div>` : ""}
+      <textarea name="summary" class="lead-wide" rows="3" maxlength="5000" dir="auto" aria-label="${isProject ? "About the project" : "Message"}" placeholder="${isProject ? "What should it do, and where does time get lost today?" : "How can the team help?"}"></textarea>
+    </div>
+    <input class="lead-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <div class="lead-actions">
+      <button class="lead-send" type="submit">${isProject ? "Send request" : "Send message"}</button>
+      <p class="lead-error" role="alert" hidden></p>
+    </div>`;
+  card.querySelector("textarea").value = action.summary || "";
+  card.querySelectorAll(".pick").forEach((el) => {
+    const name = el.dataset.name;
+    picker(el, name === "focus" ? FOCUS : TIMELINE, name === "focus" ? action.focus || "" : "");
   });
 
-  document.querySelectorAll('[data-year]').forEach(el => { el.textContent = String(new Date().getFullYear()); });
-
-  /* The load entrance is intentionally brief. Scroll animation starts only
-     after the page is usable, and it is never required to reveal content. */
-  function armHero() {
-    if (!heroCopy || !heroMedia) return;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      heroCopy.classList.add('is-ready');
-      heroMedia.classList.add('is-ready');
-    }));
-  }
-
-  function measure() {
-    setMotionProfile();
-    measureScrollbar();
-    automationCards.forEach(item => {
-      if (item.path?.getTotalLength) item.length = item.path.getTotalLength();
-    });
-  }
-
-  function handleProfileChange() {
-    const changed = setMotionProfile();
-    if (changed) closeMenu();
-    measure();
-    bindMagnetics();
-    bindSpotlights();
-    requestRender();
-  }
-
-  window.addEventListener('scroll', requestRender, { passive:true });
-  window.addEventListener('resize', handleProfileChange, { passive:true });
-  window.addEventListener('orientationchange', () => setTimeout(handleProfileChange, 120), { passive:true });
-  window.visualViewport?.addEventListener('resize', handleProfileChange, { passive:true });
-  reducedMotionQuery.addEventListener?.('change', handleProfileChange);
-  coarseQuery.addEventListener?.('change', handleProfileChange);
-
-  if ('ResizeObserver' in window) {
-    const ro = new ResizeObserver(() => {
-      measure();
-      requestRender();
-    });
-    ro.observe(doc);
-  }
-
-  window.addEventListener('load', () => {
-    measure();
-    bindMagnetics();
-    bindSpotlights();
-    armHero();
-    render();
+  const err = card.querySelector(".lead-error");
+  const btn = card.querySelector(".lead-send");
+  const label = btn.textContent;
+  card.addEventListener("input", () => { err.hidden = true; });
+  const fail = (msg, field) => { err.textContent = msg; err.hidden = false; if (field) card.querySelector(`[name="${field}"]`)?.focus(); };
+  card.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    err.hidden = true;
+    const f = new FormData(card);
+    const v = (k) => String(f.get(k) || "").trim();
+    if (v("fullName").length < 2) return fail("Please add your name.", "fullName");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("email"))) return fail("Please enter a valid email.", "email");
+    if (v("summary").length < 10) return fail(isProject ? "Add a sentence about the project." : "Please write a short message.", "summary");
+    btn.disabled = true;
+    btn.textContent = "Sending";
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 45000);
+      const res = await fetch(`${API_BASE}/lead`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: action.type, fullName: v("fullName"), email: v("email"), company: v("company"), focus: v("focus"), timeline: v("timeline"), summary: v("summary"), website: v("website") }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok !== true) throw new Error(data.error || "It didn't go through.");
+      const sent = { email: v("email"), type: action.type };
+      card.replaceWith(sentCard(sent));
+      action.sent = sent;
+      persistMemory();
+    } catch (error) {
+      btn.disabled = false;
+      btn.textContent = label;
+      fail(error.name === "AbortError" ? "That took too long. Please try again." : `${error.message} You can also email alomaritech@gmail.com.`);
+    }
   });
+  return card;
+}
 
-  measure();
-  bindMagnetics();
-  bindSpotlights();
-  armHero();
-  render();
-})();
+function sentCard(sent) {
+  const done = document.createElement("div");
+  done.className = "lead lead-done";
+  done.setAttribute("role", "status");
+  done.innerHTML = `<span class="lead-tick" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><strong>${sent.type === "project" ? "Project request sent" : "Message sent"}</strong><span>The team will reply to ${escapeHtml(sent.email)}. A confirmation email is on its way.</span></div>`;
+  return done;
+}
+
+/* ---------- Memory ---------- */
+function trimHistory() {
+  if (messageHistory.length > MAX_STORED_MESSAGES) messageHistory = messageHistory.slice(-MAX_STORED_MESSAGES);
+}
+function persistMemory() {
+  try { localStorage.setItem(MEMORY_KEY, JSON.stringify({ updatedAt: Date.now(), messages: messageHistory })); } catch { /* optional */ }
+}
+function loadMemory() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(MEMORY_KEY) || "null");
+    if (!parsed?.updatedAt || Date.now() - parsed.updatedAt > MEMORY_TTL || !Array.isArray(parsed.messages)) return [];
+    return parsed.messages
+      .filter((m) => m && ["user", "assistant"].includes(m.role) && String(m.content || "").trim())
+      .slice(-MAX_STORED_MESSAGES)
+      .map((m) => ({ role: m.role, content: String(m.content).slice(0, 6000), display: m.display, followups: Array.isArray(m.followups) ? m.followups.slice(0, 3) : undefined, action: m.action && typeof m.action === "object" ? m.action : undefined }));
+  } catch { return []; }
+}
+function resetConversation() {
+  if (requestInFlight) return;
+  messageHistory = [];
+  try { localStorage.removeItem(MEMORY_KEY); } catch { /* optional */ }
+  showWelcome();
+  input.value = "";
+  autoGrow();
+  focusInputIfDesktop();
+}
+
+/* ---------- Input ---------- */
+function autoGrow() {
+  input.style.height = "auto";
+  input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
+  updateSendAvailability();
+}
+composer.addEventListener("submit", (e) => { e.preventDefault(); sendMessage(); });
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); }
+});
+input.addEventListener("input", autoGrow);
+resetBtn.addEventListener("click", resetConversation);
+
+document.addEventListener("click", (e) => {
+  const starter = e.target.closest(".starter, .starter-ar");
+  if (starter && !starter.disabled) {
+    const s = STARTERS[starter.dataset.intent];
+    if (s) sendMessage(s.prompt, s.label);
+    return;
+  }
+  const copy = e.target.closest(".copy-code");
+  if (copy) copyText(copy.closest(".code-block")?.querySelector("code")?.textContent || "", copy);
+});
+
+async function copyText(text, button) {
+  const label = button.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    button.textContent = "Copied";
+  } catch {
+    button.textContent = "Copy failed";
+  }
+  setTimeout(() => { button.textContent = label; }, 1400);
+}
