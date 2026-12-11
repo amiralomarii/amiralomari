@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://amiralomari.xyz/</loc><lastmod>2026-11-28</lastmod><priority>1.0</priority></url>
-  <url><loc>https://amiralomari.xyz/news/</loc><lastmod>2026-11-28</lastmod><priority>0.8</priority></url>
+  <url><loc>https://amiralomari.xyz/</loc><lastmod>2026-12-11</lastmod><priority>1.0</priority></url>
+  <url><loc>https://amiralomari.xyz/news/</loc><lastmod>2026-12-11</lastmod><priority>0.8</priority></url>
+  <url><loc>https://amiralomari.xyz/news/claude-dwarf-planet/</loc><lastmod>2026-12-08</lastmod><priority>0.7</priority></url>
+  <url><loc>https://amiralomari.xyz/news/interoperable-context/</loc><lastmod>2026-12-07</lastmod><priority>0.7</priority></url>
+  <url><loc>https://amiralomari.xyz/news/cryptography-warning/</loc><lastmod>2026-12-05</lastmod><priority>0.7</priority></url>
+  <url><loc>https://amiralomari.xyz/news/arc-prize-2026/</loc><lastmod>2026-12-04</lastmod><priority>0.7</priority></url>
+  <url><loc>https://amiralomari.xyz/news/cellgemma/</loc><lastmod>2026-12-01</lastmod><priority>0.7</priority></url>
   <url><loc>https://amiralomari.xyz/news/anthropic-ipo/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
   <url><loc>https://amiralomari.xyz/news/gemini-4-family/</loc><lastmod>2026-11-18</lastmod><priority>0.7</priority></url>
   <url><loc>https://amiralomari.xyz/news/gpt-6-2-astra-sol/</loc><lastmod>2026-11-17</lastmod><priority>0.7</priority></url>

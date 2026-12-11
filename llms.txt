@@ -29,6 +29,11 @@ Amir's publication on AI: model releases, research and safety, each story linked
 https://amiralomari.xyz/news/
 
 Recent stories:
+- [Claude helps find a possible dwarf planet hidden in public telescope data](https://amiralomari.xyz/news/claude-dwarf-planet/) (2026-12-08)
+- [OpenAI, Microsoft, Nvidia and Notion want your AI context to travel with you](https://amiralomari.xyz/news/interoperable-context/) (2026-12-07)
+- [AI models found weaknesses in internet cryptography, OpenAI and Anthropic say](https://amiralomari.xyz/news/cryptography-warning/) (2026-12-05)
+- [The ARC Prize grand prize is finally claimed, with a 91% score](https://amiralomari.xyz/news/arc-prize-2026/) (2026-12-04)
+- [CellGemma lets researchers test cancer treatments on virtual cells](https://amiralomari.xyz/news/cellgemma/) (2026-12-01)
 - [Anthropic goes public in the largest IPO on record](https://amiralomari.xyz/news/anthropic-ipo/) (2026-11-19)
 - [Gemini 4 arrives as a family: Carbon, Neon, Argon and Hydrogen](https://amiralomari.xyz/news/gemini-4-family/) (2026-11-18)
 - [GPT-6.2 Astra and Sol aim at harder work for less compute](https://amiralomari.xyz/news/gpt-6-2-astra-sol/) (2026-11-17)
